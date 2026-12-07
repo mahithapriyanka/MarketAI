@@ -21,6 +21,7 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:5173",
         "https://market-bv5qrmktu-market-ai3.vercel.app",
+        "https://market-ai-blue.vercel.app",
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -101,11 +102,9 @@ def get_leads():
     cursor = connection.cursor()
 
     cursor.execute("SELECT * FROM leads")
-
     leads = [dict(row) for row in cursor.fetchall()]
 
     connection.close()
-
     return leads
 
 
@@ -145,15 +144,11 @@ def update_lead(lead_id: int, lead: LeadUpdate):
     )
 
     updated = cursor.rowcount
-
     connection.commit()
     connection.close()
 
     if updated == 0:
-        raise HTTPException(
-            status_code=404,
-            detail="Lead not found"
-        )
+        raise HTTPException(status_code=404, detail="Lead not found")
 
     return {"message": "Lead status updated successfully"}
 
@@ -170,15 +165,11 @@ def delete_lead(lead_id: int):
     )
 
     deleted = cursor.rowcount
-
     connection.commit()
     connection.close()
 
     if deleted == 0:
-        raise HTTPException(
-            status_code=404,
-            detail="Lead not found"
-        )
+        raise HTTPException(status_code=404, detail="Lead not found")
 
     return {"message": "Lead deleted successfully"}
 
@@ -199,8 +190,7 @@ def lead_insights():
     """)
 
     status_data = {
-        status: count
-        for status, count in cursor.fetchall()
+        status: count for status, count in cursor.fetchall()
     }
 
     cursor.execute("""
@@ -210,18 +200,13 @@ def lead_insights():
     """)
 
     source_data = {
-        source: count
-        for source, count in cursor.fetchall()
+        source: count for source, count in cursor.fetchall()
     }
 
     connection.close()
 
     converted = status_data.get("Converted", 0)
-
-    conversion_rate = (
-        round((converted / total) * 100, 2)
-        if total else 0
-    )
+    conversion_rate = round((converted / total) * 100, 2) if total else 0
 
     return {
         "total_leads": total,
@@ -267,19 +252,16 @@ def get_analytics():
             "source": row[0],
             "total": row[1],
             "converted": row[2],
-            "conversion_rate": round(
-                (row[2] / row[1]) * 100, 2
-            ) if row[1] else 0
+            "conversion_rate": round((row[2] / row[1]) * 100, 2) if row[1] else 0
         }
         for row in cursor.fetchall()
     ]
 
     connection.close()
 
-    conversion_rate = (
-        round((converted_leads / total_leads) * 100, 2)
-        if total_leads else 0
-    )
+    conversion_rate = round(
+        (converted_leads / total_leads) * 100, 2
+    ) if total_leads else 0
 
     return {
         "total_leads": total_leads,
@@ -294,7 +276,6 @@ def get_analytics():
 # AI Lead Analysis API
 @app.post("/api/lead-analysis")
 def ai_lead_analysis(request: LeadAnalysisRequest):
-
     connection = get_db()
     connection.row_factory = sqlite3.Row
     cursor = connection.cursor()
@@ -311,7 +292,6 @@ def ai_lead_analysis(request: LeadAnalysisRequest):
         )
 
     total = len(leads)
-
     status_data = {}
     source_data = {}
 
@@ -323,10 +303,7 @@ def ai_lead_analysis(request: LeadAnalysisRequest):
         source_data[source] = source_data.get(source, 0) + 1
 
     converted = status_data.get("Converted", 0)
-
-    conversion_rate = round(
-        (converted / total) * 100, 2
-    )
+    conversion_rate = round((converted / total) * 100, 2)
 
     lead_summary = f"""
     Total Leads: {total}
@@ -379,10 +356,7 @@ def ai_lead_analysis(request: LeadAnalysisRequest):
         }
 
     except Exception as error:
-        raise HTTPException(
-            status_code=500,
-            detail=str(error)
-        )
+        raise HTTPException(status_code=500, detail=str(error))
 
 
 # AI Content Generation API
@@ -397,7 +371,4 @@ def generate_content(request: AIRequest):
         }
 
     except Exception as error:
-        raise HTTPException(
-            status_code=500,
-            detail=str(error)
-        )
+        raise HTTPException(status_code=500, detail=str(error))
