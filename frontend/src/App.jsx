@@ -11,10 +11,11 @@ import LeadManagement from "./pages/LeadManagement";
 import LeadInsights from "./pages/LeadInsights";
 import Analytics from "./pages/Analytics";
 import History from "./pages/History";
+import CompetitorAnalysis from "./pages/CompetitorAnalysis";
 
 function Layout() {
   return (
-    <div className="min-h-screen bg-slate-50 flex">
+    <div className="min-h-screen bg-[#0B0D19] flex">
       <Sidebar />
 
       <div className="flex-1 min-w-0">
@@ -28,6 +29,10 @@ function Layout() {
           <Route path="/insights" element={<LeadInsights />} />
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/history" element={<History />} />
+          <Route
+            path="/competitor-analysis"
+            element={<CompetitorAnalysis />}
+          />
         </Routes>
       </div>
     </div>
