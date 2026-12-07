@@ -16,10 +16,16 @@ def generate_ai_content(prompt):
     api_key = os.getenv("GROQ_API_KEY")
 
     if not api_key:
-        raise RuntimeError("GROQ_API_KEY is missing. Check Render Environment Variables.")
+        raise RuntimeError(
+            "GROQ_API_KEY is missing. Check Render Environment Variables."
+        )
 
     is_sales_pitch = "Task: Generate a Sales Pitch." in prompt
     is_lead_analysis = "Task: Analyze Leads." in prompt
+    is_competitor_analysis = (
+        "COMPETITOR INFORMATION:" in prompt
+        and "SWOT ANALYSIS" in prompt
+    )
 
     context = ""
 
@@ -37,15 +43,58 @@ RELEVANT KNOWLEDGE (Use only as supporting information):
 {context}
 
 IMPORTANT RULES:
-1. Follow the exact product/service entered by the user.
-2. Never replace it with another product or service.
-3. Follow the exact target customer and key benefits provided.
-4. Do not introduce unrelated products, features, prices or claims.
-5. If a detail is not provided, do not invent specific facts.
-6. Generate original, relevant and practical content.
+1. Follow the exact business, products and services supplied.
+2. Never replace them with unrelated products or services.
+3. Do not invent statistics, prices, revenue or market share.
+4. Clearly identify assumptions and information gaps.
+5. Generate original, relevant and practical recommendations.
 """
 
-    if is_lead_analysis:
+    if is_competitor_analysis:
+        system_prompt = """
+You are MarketAI, an expert competitive intelligence strategist.
+
+Analyze the supplied business and competitor information.
+
+Return ONLY one valid JSON object with exactly these keys:
+
+{
+  "executive_summary": "Detailed competitive landscape overview",
+  "swot_analysis": {
+    "strengths": ["Strength 1", "Strength 2"],
+    "weaknesses": ["Weakness 1", "Weakness 2"],
+    "opportunities": ["Opportunity 1", "Opportunity 2"],
+    "threats": ["Threat 1", "Threat 2"]
+  },
+  "competitor_profiles": [
+    {
+      "name": "Competitor name",
+      "positioning": "Positioning based on supplied information",
+      "strengths": ["Strength 1"],
+      "weaknesses": ["Weakness 1"]
+    }
+  ],
+  "competitive_advantages": ["Advantage 1", "Advantage 2"],
+  "market_gaps": ["Potential market gap 1", "Potential market gap 2"],
+  "pricing_and_product_strategy": "Practical strategy based only on supplied details",
+  "marketing_strategy": ["Marketing recommendation 1", "Marketing recommendation 2"],
+  "action_plan": {
+    "immediate": ["Action 1", "Action 2"],
+    "short_term": ["Action 1", "Action 2"],
+    "long_term": ["Action 1", "Action 2"]
+  },
+  "research_limitations": ["Missing information or assumptions"]
+}
+
+Rules:
+- Use only supplied information as factual evidence.
+- Do not invent competitor statistics, revenue, market share, prices or customer counts.
+- Label assumptions and possible opportunities clearly.
+- Include all supplied competitors in competitor_profiles.
+- Return valid JSON only. Do not include Markdown fences or text outside JSON.
+"""
+
+    elif is_lead_analysis:
         system_prompt = """
 You are an expert business analyst and sales strategist.
 
@@ -67,16 +116,7 @@ Clearly mention zero conversions when applicable.
         system_prompt = """
 You are a professional sales copywriter.
 
-Your task is to create a personalized sales pitch using the user's exact input.
-
-STRICT REQUIREMENTS:
-- The Product / Service must match the user's input exactly.
-- The pitch must be about that product/service from beginning to end.
-- Address the specified target customer.
-- Include the supplied key benefits naturally.
-- Follow the selected pitch tone.
-- Never substitute a smartwatch or any unrelated product unless explicitly requested.
-- Do not invent product features or factual claims.
+Create a personalized sales pitch using the exact user input.
 
 Return ONLY valid JSON:
 {
@@ -87,13 +127,13 @@ Return ONLY valid JSON:
   "pitch_tone": "Selected tone",
   "call_to_action": "Relevant call to action"
 }
+
+Never substitute an unrelated product or invent product features.
 """
 
     else:
         system_prompt = """
 You are an expert digital marketing strategist.
-
-Follow the user's exact product, audience, platform and campaign goal.
 
 Return ONLY valid JSON:
 {
@@ -108,6 +148,8 @@ Return ONLY valid JSON:
   "call_to_action": "Call to action",
   "additional_details": "Additional details"
 }
+
+Follow the user's exact product, audience, platform and campaign goal.
 """
 
     headers = {
@@ -121,9 +163,8 @@ Return ONLY valid JSON:
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": enhanced_prompt}
         ],
-        "temperature": 0.4,
-        "max_completion_tokens": 1500,
-        "response_format": {"type": "json_object"}
+        "temperature": 0.3,
+        "max_completion_tokens": 2500
     }
 
     try:
@@ -131,7 +172,7 @@ Return ONLY valid JSON:
             GROQ_API_URL,
             headers=headers,
             json=payload,
-            timeout=90
+            timeout=120
         )
 
         if not response.ok:
@@ -142,16 +183,36 @@ Return ONLY valid JSON:
         result = response.json()
         ai_text = result["choices"][0]["message"]["content"]
 
+        if not ai_text:
+            raise RuntimeError("Groq returned an empty response.")
+
+        # Handle optional Markdown code fences
+        ai_text = ai_text.strip()
+
+        if ai_text.startswith("```"):
+            ai_text = ai_text.split("\n", 1)[-1]
+            if ai_text.endswith("```"):
+                ai_text = ai_text[:-3].strip()
+
         generated = json.loads(ai_text)
         generated["mode"] = "Groq Cloud - AI Generated"
 
         return generated
 
     except requests.exceptions.Timeout:
-        raise RuntimeError("Groq API request timed out. Please try again.")
+        raise RuntimeError(
+            "Groq API request timed out. Please try again."
+        )
 
     except requests.exceptions.RequestException as error:
-        raise RuntimeError(f"Unable to connect to Groq API: {error}")
+        raise RuntimeError(
+            f"Unable to connect to Groq API: {error}"
+        )
 
-    except (KeyError, IndexError, json.JSONDecodeError):
+    except json.JSONDecodeError:
+        raise RuntimeError(
+            "Groq returned invalid JSON. Please try generating again."
+        )
+
+    except (KeyError, IndexError, TypeError):
         raise RuntimeError("Groq returned an invalid response.")
