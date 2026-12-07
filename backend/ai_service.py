@@ -21,7 +21,6 @@ def generate_ai_content(prompt):
     is_sales_pitch = "Task: Generate a Sales Pitch." in prompt
     is_lead_analysis = "Task: Analyze Leads." in prompt
 
-    # Retrieve knowledge context without blocking AI generation
     context = ""
 
     try:
@@ -31,22 +30,26 @@ def generate_ai_content(prompt):
         print("Knowledge retrieval skipped:", error)
 
     enhanced_prompt = f"""
-User Request:
+USER INPUT (Treat these details as the source of truth):
 {prompt}
 
-Relevant Marketing Knowledge:
+RELEVANT KNOWLEDGE (Use only as supporting information):
 {context}
 
-Use the relevant knowledge above where useful.
-Keep your response specific, practical and based on supplied data.
-Do not invent lead statistics.
+IMPORTANT RULES:
+1. Follow the exact product/service entered by the user.
+2. Never replace it with another product or service.
+3. Follow the exact target customer and key benefits provided.
+4. Do not introduce unrelated products, features, prices or claims.
+5. If a detail is not provided, do not invent specific facts.
+6. Generate original, relevant and practical content.
 """
 
     if is_lead_analysis:
         system_prompt = """
 You are an expert business analyst and sales strategist.
 
-Return ONLY valid JSON with these fields:
+Return ONLY valid JSON:
 {
   "overall_performance": "Summary",
   "conversion_analysis": "Analysis",
@@ -56,33 +59,43 @@ Return ONLY valid JSON with these fields:
   "sales_strategy": "Practical strategy"
 }
 
-Use only supplied lead statistics. Do not invent numbers.
+Use only supplied lead statistics. Never invent numbers.
 Clearly mention zero conversions when applicable.
-Do not use markdown code blocks.
 """
 
     elif is_sales_pitch:
         system_prompt = """
-You are an expert sales copywriter.
+You are a professional sales copywriter.
 
-Return ONLY valid JSON with these fields:
+Your task is to create a personalized sales pitch using the user's exact input.
+
+STRICT REQUIREMENTS:
+- The Product / Service must match the user's input exactly.
+- The pitch must be about that product/service from beginning to end.
+- Address the specified target customer.
+- Include the supplied key benefits naturally.
+- Follow the selected pitch tone.
+- Never substitute a smartwatch or any unrelated product unless explicitly requested.
+- Do not invent product features or factual claims.
+
+Return ONLY valid JSON:
 {
-  "sales_pitch": "Complete sales pitch",
-  "product": "Product or service",
-  "target_customer": "Target customer",
-  "key_benefits": "Key benefits",
-  "pitch_tone": "Tone",
-  "call_to_action": "Call to action"
+  "sales_pitch": "Complete personalized sales pitch",
+  "product": "Exact product or service supplied by user",
+  "target_customer": "Exact target customer supplied by user",
+  "key_benefits": "Supplied key benefits",
+  "pitch_tone": "Selected tone",
+  "call_to_action": "Relevant call to action"
 }
-
-Do not use markdown code blocks.
 """
 
     else:
         system_prompt = """
 You are an expert digital marketing strategist.
 
-Return ONLY valid JSON with these fields:
+Follow the user's exact product, audience, platform and campaign goal.
+
+Return ONLY valid JSON:
 {
   "campaign_title": "Campaign title",
   "tagline": "Creative tagline",
@@ -95,8 +108,6 @@ Return ONLY valid JSON with these fields:
   "call_to_action": "Call to action",
   "additional_details": "Additional details"
 }
-
-Do not use markdown code blocks.
 """
 
     headers = {
@@ -110,7 +121,7 @@ Do not use markdown code blocks.
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": enhanced_prompt}
         ],
-        "temperature": 0.7,
+        "temperature": 0.4,
         "max_completion_tokens": 1500,
         "response_format": {"type": "json_object"}
     }
