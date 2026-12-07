@@ -11,7 +11,7 @@ import {
   Lightbulb,
 } from "lucide-react";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = "https://marketai-kwq2.onrender.com";
 
 export default function LeadInsights() {
   const [data, setData] = useState(null);

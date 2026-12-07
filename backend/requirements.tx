@@ -1,0 +1,9 @@
+@"
+fastapi
+uvicorn
+gunicorn
+requests
+python-dotenv
+sqlalchemy
+chromadb
+"@ | Set-Content .\backend\requirements.txt

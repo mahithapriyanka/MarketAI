@@ -44,7 +44,7 @@ Additional Details: ${description}
       setResult(null);
 
       const response = await fetch(
-        "http://127.0.0.1:8000/api/generate",
+        "https://marketai-kwq2.onrender.com/api/generate",
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },

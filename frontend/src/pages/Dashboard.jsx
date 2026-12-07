@@ -23,8 +23,8 @@ function Dashboard() {
     async function loadDashboard() {
       try {
         const [leadsResponse, analyticsResponse] = await Promise.all([
-          fetch("http://127.0.0.1:8000/api/leads"),
-          fetch("http://127.0.0.1:8000/api/analytics")
+          fetch("https://marketai-kwq2.onrender.com/api/leads"),
+          fetch("https://marketai-kwq2.onrender.com/api/analytics")
         ]);
 
         let leads = [];
