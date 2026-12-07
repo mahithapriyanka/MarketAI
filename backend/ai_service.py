@@ -5,8 +5,6 @@ import requests
 from pathlib import Path
 from dotenv import load_dotenv
 
-from knowledge_base import get_relevant_context
-
 load_dotenv(dotenv_path=Path(__file__).with_name("api_key.env"))
 
 GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
@@ -18,17 +16,19 @@ def generate_ai_content(prompt):
     api_key = os.getenv("GROQ_API_KEY")
 
     if not api_key:
-        raise RuntimeError("GROQ_API_KEY is missing. Check api_key.env")
+        raise RuntimeError("GROQ_API_KEY is missing. Check Render Environment Variables.")
 
     is_sales_pitch = "Task: Generate a Sales Pitch." in prompt
     is_lead_analysis = "Task: Analyze Leads." in prompt
 
-    # Retrieve relevant marketing knowledge
+    # Retrieve knowledge context without blocking AI generation
+    context = ""
+
     try:
+        from knowledge_base import get_relevant_context
         context = get_relevant_context(prompt)
     except Exception as error:
-        print("Knowledge retrieval error:", error)
-        context = ""
+        print("Knowledge retrieval skipped:", error)
 
     enhanced_prompt = f"""
 User Request:
@@ -38,50 +38,32 @@ Relevant Marketing Knowledge:
 {context}
 
 Use the relevant knowledge above where useful.
-Keep your response specific, practical and based on the supplied data.
+Keep your response specific, practical and based on supplied data.
 Do not invent lead statistics.
 """
 
     if is_lead_analysis:
-
         system_prompt = """
 You are an expert business analyst and sales strategist.
 
-Analyze the actual lead statistics supplied by the user.
-
 Return ONLY valid JSON with these fields:
-
 {
-  "overall_performance": "Summary of current lead performance",
-  "conversion_analysis": "Analysis of the conversion rate",
-  "source_performance": "Compare lead sources using the supplied data",
-  "key_problems": [
-    "Problem 1",
-    "Problem 2"
-  ],
-  "recommendations": [
-    "Practical recommendation 1",
-    "Practical recommendation 2",
-    "Practical recommendation 3"
-  ],
-  "sales_strategy": "A practical strategy to improve lead conversions"
+  "overall_performance": "Summary",
+  "conversion_analysis": "Analysis",
+  "source_performance": "Comparison",
+  "key_problems": ["Problem 1", "Problem 2"],
+  "recommendations": ["Recommendation 1", "Recommendation 2", "Recommendation 3"],
+  "sales_strategy": "Practical strategy"
 }
 
-Important:
-- Use only the supplied lead statistics.
-- Clearly mention if there are zero conversions.
-- Do not generate a marketing campaign.
-- Do not invent numbers or business results.
-- Make recommendations specific and actionable.
-- Do not use markdown code blocks.
+Use only supplied lead statistics. Do not invent numbers.
+Clearly mention zero conversions when applicable.
+Do not use markdown code blocks.
 """
 
     elif is_sales_pitch:
-
         system_prompt = """
 You are an expert sales copywriter.
-
-Generate a professional, persuasive and natural sales pitch.
 
 Return ONLY valid JSON with these fields:
 {
@@ -97,11 +79,8 @@ Do not use markdown code blocks.
 """
 
     else:
-
         system_prompt = """
 You are an expert digital marketing strategist.
-
-Generate a creative and practical marketing campaign.
 
 Return ONLY valid JSON with these fields:
 {
@@ -128,20 +107,12 @@ Do not use markdown code blocks.
     payload = {
         "model": GROQ_MODEL,
         "messages": [
-            {
-                "role": "system",
-                "content": system_prompt
-            },
-            {
-                "role": "user",
-                "content": enhanced_prompt
-            }
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": enhanced_prompt}
         ],
         "temperature": 0.7,
         "max_completion_tokens": 1500,
-        "response_format": {
-            "type": "json_object"
-        }
+        "response_format": {"type": "json_object"}
     }
 
     try:
@@ -149,7 +120,7 @@ Do not use markdown code blocks.
             GROQ_API_URL,
             headers=headers,
             json=payload,
-            timeout=60
+            timeout=90
         )
 
         if not response.ok:
