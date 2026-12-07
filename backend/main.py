@@ -14,12 +14,12 @@ from ai_service import generate_ai_content
 app = FastAPI(
     title="MarketAI Backend",
     description="AI-powered Sales and Marketing Assistant",
-    version="2.0.0"
+    version="2.0.1"
 )
 
 
 # --------------------------------------------------
-# CORS CONFIGURATION
+# CORS CONFIGURATION - FIXED
 # --------------------------------------------------
 
 app.add_middleware(
@@ -29,6 +29,7 @@ app.add_middleware(
         "https://market-bv5qrmktu-market-ai3.vercel.app",
         "https://market-ai-blue.vercel.app",
     ],
+    allow_origin_regex=r"https://.*-market-ai3\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -440,11 +441,9 @@ def generate_content(request: AIRequest):
 
 
 # ==================================================
-# NEW MODULE: COMPETITOR ANALYSIS
+# COMPETITOR ANALYSIS MODULE
 # ==================================================
 
-
-# GET ALL COMPETITORS
 @app.get("/api/competitors")
 def get_competitors():
     connection = get_db()
@@ -459,11 +458,9 @@ def get_competitors():
     competitors = [dict(row) for row in cursor.fetchall()]
 
     connection.close()
-
     return competitors
 
 
-# ADD COMPETITOR
 @app.post("/api/competitors")
 def add_competitor(competitor: CompetitorCreate):
     if not competitor.name.strip():
@@ -503,7 +500,6 @@ def add_competitor(competitor: CompetitorCreate):
     }
 
 
-# UPDATE COMPETITOR
 @app.put("/api/competitors/{competitor_id}")
 def update_competitor(
     competitor_id: int,
@@ -545,7 +541,6 @@ def update_competitor(
     }
 
 
-# DELETE COMPETITOR
 @app.delete("/api/competitors/{competitor_id}")
 def delete_competitor(competitor_id: int):
     connection = get_db()
@@ -572,7 +567,10 @@ def delete_competitor(competitor_id: int):
     }
 
 
+# --------------------------------------------------
 # GROQ-POWERED COMPETITOR ANALYSIS
+# --------------------------------------------------
+
 @app.post("/api/competitor-analysis")
 def analyze_competitors(request: CompetitorAnalysisRequest):
     connection = get_db()
