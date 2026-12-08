@@ -56,40 +56,48 @@ body {
   color: #475569 !important;
 }
 
-/* LIGHT THEME INPUTS */
-[data-theme="light"] input,
-[data-theme="light"] select,
-[data-theme="light"] textarea {
-  background-color: #FFFFFF !important;
-  color: #1E293B !important;
-  border-color: #CBD5E1 !important;
-}
-
-/* GLOBAL FORM TEXT VISIBILITY */
+/* FORM INPUT TEXT VISIBILITY */
 input,
 textarea,
 select {
   font-size: 15px;
-  color: #1E293B !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
   background-color: #FFFFFF !important;
-  caret-color: #1E293B !important;
+  caret-color: #000000 !important;
 }
 
+/* PLACEHOLDER TEXT */
 input::placeholder,
 textarea::placeholder {
-  color: #94A3B8 !important;
+  color: #64748B !important;
+  -webkit-text-fill-color: #64748B !important;
   opacity: 1;
 }
 
 /* DROPDOWN OPTIONS */
 select option {
-  background-color: #FFFFFF;
-  color: #1E293B;
+  background-color: #FFFFFF !important;
+  color: #000000 !important;
 }
 
-/* AUTOFILL TEXT VISIBILITY */
+/* AUTOFILL TEXT */
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus {
-  -webkit-text-fill-color: #1E293B !important;
+  -webkit-text-fill-color: #000000 !important;
+}
+
+/* LIGHT THEME INPUT BORDERS */
+[data-theme="light"] input,
+[data-theme="light"] select,
+[data-theme="light"] textarea {
+  border-color: #CBD5E1 !important;
+}
+
+/* DARK THEME INPUT BORDERS */
+[data-theme="dark"] input,
+[data-theme="dark"] select,
+[data-theme="dark"] textarea {
+  border-color: #CBD5E1 !important;
 }
