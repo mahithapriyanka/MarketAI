@@ -22,8 +22,6 @@ import ROICalculator from "./pages/ROICalculator";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
 import HelpSupport from "./pages/HelpSupport";
-import SupportMessages from "./pages/SupportMessages";
-import Login from "./pages/Login";
 
 const STORAGE_KEY = "marketai_settings";
 
@@ -40,9 +38,7 @@ function Layout() {
   const [theme, setTheme] = useState(getSavedTheme);
 
   useEffect(() => {
-    const updateTheme = () => {
-      setTheme(getSavedTheme());
-    };
+    const updateTheme = () => setTheme(getSavedTheme());
 
     window.addEventListener("marketai-theme-change", updateTheme);
     window.addEventListener("storage", updateTheme);
@@ -86,7 +82,6 @@ function Layout() {
           <Route path="/reports" element={<Reports />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/help-support" element={<HelpSupport />} />
-          <Route path="/support-messages" element={<SupportMessages />} />
 
           <Route
             path="*"
@@ -108,10 +103,7 @@ function Layout() {
 export default function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route path="/*" element={<Layout />} />
-      </Routes>
+      <Layout />
     </BrowserRouter>
   );
 }
