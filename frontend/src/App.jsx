@@ -16,6 +16,7 @@ import MarketingCalendar from "./pages/MarketingCalendar";
 import LeadScoring from "./pages/LeadScoring";
 import CustomerSegments from "./pages/CustomerSegments";
 import CampaignComparison from "./pages/CampaignComparison";
+import StrategyAssistant from "./pages/StrategyAssistant";
 
 function Layout() {
   return (
@@ -57,6 +58,11 @@ function Layout() {
           <Route
             path="/campaign-comparison"
             element={<CampaignComparison />}
+          />
+
+          <Route
+            path="/ai-strategy"
+            element={<StrategyAssistant />}
           />
         </Routes>
       </div>
