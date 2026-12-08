@@ -14,6 +14,7 @@ import History from "./pages/History";
 import CompetitorAnalysis from "./pages/CompetitorAnalysis";
 import MarketingCalendar from "./pages/MarketingCalendar";
 import LeadScoring from "./pages/LeadScoring";
+import CustomerSegments from "./pages/CustomerSegments";
 
 function Layout() {
   return (
@@ -45,6 +46,11 @@ function Layout() {
           <Route
             path="/lead-scoring"
             element={<LeadScoring />}
+          />
+
+          <Route
+            path="/customer-segments"
+            element={<CustomerSegments />}
           />
         </Routes>
       </div>
