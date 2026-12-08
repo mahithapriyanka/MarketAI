@@ -6,23 +6,18 @@ import {
   ChevronRight,
   Plus,
   Search,
-  Instagram,
-  Facebook,
-  Linkedin,
-  Youtube,
+  Camera,
+  Users,
+  BriefcaseBusiness,
+  PlayCircle,
   Mail,
   Clock,
   Pencil,
   Trash2,
   X,
   CheckCircle2,
-  Circle,
-  PlayCircle,
   Megaphone,
-  Filter,
   CalendarCheck,
-  Target,
-  ListTodo,
 } from "lucide-react";
 
 const STORAGE_KEY = "marketai_marketing_calendar";
@@ -36,10 +31,10 @@ const platforms = [
 ];
 
 const platformIcons = {
-  Instagram,
-  Facebook,
-  LinkedIn: Linkedin,
-  YouTube: Youtube,
+  Instagram: Camera,
+  Facebook: Users,
+  LinkedIn: BriefcaseBusiness,
+  YouTube: PlayCircle,
   Email: Mail,
 };
 
@@ -90,12 +85,13 @@ function StatCard({ icon: Icon, label, value, color }) {
 
 export default function MarketingCalendar() {
   const today = new Date();
+  const todayKey = dateKey(today);
 
   const [events, setEvents] = useState(readEvents);
   const [currentMonth, setCurrentMonth] = useState(
     new Date(today.getFullYear(), today.getMonth(), 1)
   );
-  const [selectedDate, setSelectedDate] = useState(dateKey(today));
+  const [selectedDate, setSelectedDate] = useState(todayKey);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [filter, setFilter] = useState("All");
@@ -111,12 +107,15 @@ export default function MarketingCalendar() {
     year: "numeric",
   });
 
-  const stats = useMemo(() => ({
-    total: events.length,
-    planned: events.filter((event) => event.status === "Planned").length,
-    progress: events.filter((event) => event.status === "In Progress").length,
-    completed: events.filter((event) => event.status === "Completed").length,
-  }), [events]);
+  const stats = useMemo(
+    () => ({
+      total: events.length,
+      planned: events.filter((event) => event.status === "Planned").length,
+      progress: events.filter((event) => event.status === "In Progress").length,
+      completed: events.filter((event) => event.status === "Completed").length,
+    }),
+    [events]
+  );
 
   const visibleEvents = useMemo(() => {
     return events
@@ -130,12 +129,12 @@ export default function MarketingCalendar() {
 
   const upcomingEvents = useMemo(() => {
     return [...events]
-      .filter((event) => event.date >= dateKey(today))
+      .filter((event) => event.date >= todayKey)
       .sort((a, b) =>
         `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)
       )
       .slice(0, 5);
-  }, [events]);
+  }, [events, todayKey]);
 
   const calendarDays = useMemo(() => {
     const year = currentMonth.getFullYear();
@@ -199,8 +198,13 @@ export default function MarketingCalendar() {
     }
 
     setSelectedDate(form.date);
+
     const parsedDate = new Date(`${form.date}T00:00:00`);
-    setCurrentMonth(new Date(parsedDate.getFullYear(), parsedDate.getMonth(), 1));
+
+    setCurrentMonth(
+      new Date(parsedDate.getFullYear(), parsedDate.getMonth(), 1)
+    );
+
     setShowForm(false);
     setForm(emptyForm);
     setEditingId(null);
@@ -208,7 +212,9 @@ export default function MarketingCalendar() {
 
   const deleteEvent = (id) => {
     if (window.confirm("Are you sure you want to delete this campaign?")) {
-      setEvents((previous) => previous.filter((event) => event.id !== id));
+      setEvents((previous) =>
+        previous.filter((event) => event.id !== id)
+      );
     }
   };
 
@@ -236,26 +242,21 @@ export default function MarketingCalendar() {
     );
   };
 
-  const todayKey = dateKey(today);
-
   return (
     <div className="min-h-screen space-y-7 bg-[#0B1020] p-4 text-white sm:p-7">
-
       {/* HEADER */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-violet-500/15 p-3 text-violet-400">
-              <CalendarDays size={25} />
-            </div>
-            <div>
-              <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-                Marketing Calendar
-              </h1>
-              <p className="mt-1 text-sm text-slate-400">
-                Plan, schedule and manage your marketing activities.
-              </p>
-            </div>
+        <div className="flex items-center gap-3">
+          <div className="rounded-xl bg-violet-500/15 p-3 text-violet-400">
+            <CalendarDays size={25} />
+          </div>
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              Marketing Calendar
+            </h1>
+            <p className="mt-1 text-sm text-slate-400">
+              Plan, schedule and manage your marketing activities.
+            </p>
           </div>
         </div>
 
@@ -298,7 +299,6 @@ export default function MarketingCalendar() {
 
       {/* CALENDAR + DETAILS */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.7fr_1fr]">
-
         {/* CALENDAR */}
         <section className="rounded-2xl border border-white/10 bg-[#14182A] p-4 sm:p-6">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -312,13 +312,16 @@ export default function MarketingCalendar() {
             <div className="flex items-center gap-2">
               <button
                 onClick={() => {
-                  setCurrentMonth(new Date(today.getFullYear(), today.getMonth(), 1));
+                  setCurrentMonth(
+                    new Date(today.getFullYear(), today.getMonth(), 1)
+                  );
                   setSelectedDate(todayKey);
                 }}
                 className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 hover:bg-white/5"
               >
                 Today
               </button>
+
               <button
                 onClick={() => changeMonth(-1)}
                 className="rounded-lg border border-white/10 p-2 hover:bg-white/5"
@@ -326,6 +329,7 @@ export default function MarketingCalendar() {
               >
                 <ChevronLeft size={18} />
               </button>
+
               <button
                 onClick={() => changeMonth(1)}
                 className="rounded-lg border border-white/10 p-2 hover:bg-white/5"
@@ -338,18 +342,28 @@ export default function MarketingCalendar() {
 
           <div className="grid grid-cols-7 gap-1 text-center">
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-              <div key={day} className="py-3 text-xs font-medium text-slate-500">
+              <div
+                key={day}
+                className="py-3 text-xs font-medium text-slate-500"
+              >
                 {day}
               </div>
             ))}
 
             {calendarDays.map((date, index) => {
               if (!date) {
-                return <div key={`empty-${index}`} className="min-h-20 sm:min-h-24" />;
+                return (
+                  <div
+                    key={`empty-${index}`}
+                    className="min-h-20 sm:min-h-24"
+                  />
+                );
               }
 
               const key = dateKey(date);
-              const dayEvents = events.filter((event) => event.date === key);
+              const dayEvents = events.filter(
+                (event) => event.date === key
+              );
               const isSelected = key === selectedDate;
               const isToday = key === todayKey;
 
@@ -382,6 +396,7 @@ export default function MarketingCalendar() {
                         {event.title}
                       </div>
                     ))}
+
                     {dayEvents.length > 2 && (
                       <p className="text-[9px] text-slate-500">
                         +{dayEvents.length - 2} more
@@ -403,6 +418,7 @@ export default function MarketingCalendar() {
                 {formatDate(selectedDate)}
               </p>
             </div>
+
             <button
               onClick={openAddForm}
               className="rounded-lg bg-violet-500/15 p-2 text-violet-400 hover:bg-violet-500/25"
@@ -420,7 +436,9 @@ export default function MarketingCalendar() {
             >
               <option value="All">All Platforms</option>
               {platforms.map((platform) => (
-                <option key={platform} value={platform}>{platform}</option>
+                <option key={platform} value={platform}>
+                  {platform}
+                </option>
               ))}
             </select>
 
@@ -438,7 +456,10 @@ export default function MarketingCalendar() {
           <div className="mt-5 space-y-3">
             {visibleEvents.length === 0 ? (
               <div className="rounded-xl border border-dashed border-white/10 py-12 text-center">
-                <CalendarDays size={30} className="mx-auto text-slate-600" />
+                <CalendarDays
+                  size={30}
+                  className="mx-auto text-slate-600"
+                />
                 <p className="mt-3 text-sm text-slate-400">
                   No campaigns scheduled
                 </p>
@@ -454,7 +475,8 @@ export default function MarketingCalendar() {
               </div>
             ) : (
               visibleEvents.map((event) => {
-                const PlatformIcon = platformIcons[event.platform] || Megaphone;
+                const PlatformIcon =
+                  platformIcons[event.platform] || Megaphone;
 
                 return (
                   <div
@@ -466,6 +488,7 @@ export default function MarketingCalendar() {
                         <div className="rounded-lg bg-violet-500/15 p-2 text-violet-400">
                           <PlatformIcon size={18} />
                         </div>
+
                         <div className="min-w-0">
                           <h3 className="break-words text-sm font-medium text-white">
                             {event.title}
@@ -475,6 +498,7 @@ export default function MarketingCalendar() {
                           </p>
                         </div>
                       </div>
+
                       <div className="flex shrink-0 gap-1">
                         <button
                           onClick={() => openEditForm(event)}
@@ -483,6 +507,7 @@ export default function MarketingCalendar() {
                         >
                           <Pencil size={15} />
                         </button>
+
                         <button
                           onClick={() => deleteEvent(event.id)}
                           className="rounded-lg p-2 text-slate-400 hover:bg-red-500/10 hover:text-red-400"
@@ -507,8 +532,12 @@ export default function MarketingCalendar() {
 
                       <select
                         value={event.status}
-                        onChange={(e) => updateStatus(event.id, e.target.value)}
-                        className={`rounded-full border px-3 py-1.5 text-[10px] outline-none ${statusStyle[event.status]}`}
+                        onChange={(e) =>
+                          updateStatus(event.id, e.target.value)
+                        }
+                        className={`rounded-full border px-3 py-1.5 text-[10px] outline-none ${
+                          statusStyle[event.status] || statusStyle.Planned
+                        }`}
                       >
                         <option value="Planned">Planned</option>
                         <option value="In Progress">In Progress</option>
@@ -544,7 +573,8 @@ export default function MarketingCalendar() {
         ) : (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {upcomingEvents.map((event) => {
-              const PlatformIcon = platformIcons[event.platform] || Megaphone;
+              const PlatformIcon =
+                platformIcons[event.platform] || Megaphone;
 
               return (
                 <div
@@ -554,12 +584,16 @@ export default function MarketingCalendar() {
                   <div className="rounded-lg bg-cyan-500/10 p-2.5 text-cyan-400">
                     <PlatformIcon size={18} />
                   </div>
+
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{event.title}</p>
+                    <p className="truncate text-sm font-medium">
+                      {event.title}
+                    </p>
                     <p className="mt-1 text-xs text-slate-500">
                       {formatDate(event.date)} · {event.time}
                     </p>
                   </div>
+
                   <span className="rounded-full bg-violet-500/10 px-2 py-1 text-[10px] text-violet-300">
                     {event.status}
                   </span>
@@ -586,6 +620,7 @@ export default function MarketingCalendar() {
                   Enter your marketing activity details.
                 </p>
               </div>
+
               <button
                 type="button"
                 onClick={() => setShowForm(false)}
@@ -603,7 +638,9 @@ export default function MarketingCalendar() {
                 <input
                   required
                   value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, title: e.target.value })
+                  }
                   placeholder="e.g. Summer Sale Promotion"
                   className="w-full rounded-xl border border-white/10 bg-[#0B1020] px-4 py-3 text-sm text-white outline-none focus:border-violet-500"
                 />
@@ -616,7 +653,9 @@ export default function MarketingCalendar() {
                   </label>
                   <select
                     value={form.platform}
-                    onChange={(e) => setForm({ ...form, platform: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, platform: e.target.value })
+                    }
                     className="w-full rounded-xl border border-white/10 bg-[#0B1020] px-3 py-3 text-sm text-white outline-none"
                   >
                     {platforms.map((platform) => (
@@ -631,7 +670,9 @@ export default function MarketingCalendar() {
                   </label>
                   <select
                     value={form.type}
-                    onChange={(e) => setForm({ ...form, type: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, type: e.target.value })
+                    }
                     className="w-full rounded-xl border border-white/10 bg-[#0B1020] px-3 py-3 text-sm text-white outline-none"
                   >
                     {[
@@ -657,7 +698,9 @@ export default function MarketingCalendar() {
                     required
                     type="date"
                     value={form.date}
-                    onChange={(e) => setForm({ ...form, date: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, date: e.target.value })
+                    }
                     className="w-full rounded-xl border border-white/10 bg-[#0B1020] px-3 py-3 text-sm text-white outline-none"
                   />
                 </div>
@@ -669,7 +712,9 @@ export default function MarketingCalendar() {
                   <input
                     type="time"
                     value={form.time}
-                    onChange={(e) => setForm({ ...form, time: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, time: e.target.value })
+                    }
                     className="w-full rounded-xl border border-white/10 bg-[#0B1020] px-3 py-3 text-sm text-white outline-none"
                   />
                 </div>
@@ -680,7 +725,9 @@ export default function MarketingCalendar() {
                   </label>
                   <select
                     value={form.status}
-                    onChange={(e) => setForm({ ...form, status: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, status: e.target.value })
+                    }
                     className="w-full rounded-xl border border-white/10 bg-[#0B1020] px-3 py-3 text-sm text-white outline-none"
                   >
                     <option>Planned</option>
@@ -696,7 +743,9 @@ export default function MarketingCalendar() {
                   <textarea
                     rows={3}
                     value={form.description}
-                    onChange={(e) => setForm({ ...form, description: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, description: e.target.value })
+                    }
                     placeholder="Add campaign details or notes..."
                     className="w-full resize-none rounded-xl border border-white/10 bg-[#0B1020] px-4 py-3 text-sm text-white outline-none focus:border-violet-500"
                   />
@@ -712,6 +761,7 @@ export default function MarketingCalendar() {
               >
                 Cancel
               </button>
+
               <button
                 type="submit"
                 className="rounded-xl bg-violet-600 px-6 py-3 text-sm font-semibold hover:bg-violet-500"
