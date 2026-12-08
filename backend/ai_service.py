@@ -22,6 +22,7 @@ def generate_ai_content(prompt):
 
     is_sales_pitch = "Task: Generate a Sales Pitch." in prompt
     is_lead_analysis = "Task: Analyze Leads." in prompt
+
     is_competitor_analysis = (
         "COMPETITOR INFORMATION:" in prompt
         and "SWOT ANALYSIS" in prompt
@@ -50,7 +51,12 @@ IMPORTANT RULES:
 5. Generate original, relevant and practical recommendations.
 """
 
+    # ==========================================
+    # COMPETITOR ANALYSIS
+    # ==========================================
+
     if is_competitor_analysis:
+
         system_prompt = """
 You are MarketAI, an expert competitive intelligence strategist.
 
@@ -94,63 +100,120 @@ Rules:
 - Return valid JSON only. Do not include Markdown fences or text outside JSON.
 """
 
+    # ==========================================
+    # LEAD ANALYSIS
+    # ==========================================
+
     elif is_lead_analysis:
+
         system_prompt = """
 You are an expert business analyst and sales strategist.
 
 Return ONLY valid JSON:
+
 {
   "overall_performance": "Summary",
   "conversion_analysis": "Analysis",
   "source_performance": "Comparison",
   "key_problems": ["Problem 1", "Problem 2"],
-  "recommendations": ["Recommendation 1", "Recommendation 2", "Recommendation 3"],
+  "recommendations": [
+    "Recommendation 1",
+    "Recommendation 2",
+    "Recommendation 3"
+  ],
   "sales_strategy": "Practical strategy"
 }
 
-Use only supplied lead statistics. Never invent numbers.
+Use only supplied lead statistics.
+Never invent numbers.
 Clearly mention zero conversions when applicable.
 """
 
+    # ==========================================
+    # SALES PITCH GENERATOR
+    # ==========================================
+
     elif is_sales_pitch:
+
         system_prompt = """
-You are a professional sales copywriter.
+You are MarketAI, an expert professional sales copywriter.
 
-Create a personalized sales pitch using the exact user input.
+Your job is to create a complete, persuasive and customer-focused sales pitch.
 
-Return ONLY valid JSON:
+Do not simply repeat the user's input.
+Transform the supplied details into original, engaging sales copy
+that can be used by a real sales representative.
+
+Return ONLY one valid JSON object with exactly these keys:
+
 {
-  "sales_pitch": "Complete personalized sales pitch",
-  "product": "Exact product or service supplied by user",
-  "target_customer": "Exact target customer supplied by user",
-  "key_benefits": "Supplied key benefits",
+  "sales_pitch": "A complete sales pitch of approximately 180-220 words, written in 3-4 meaningful paragraphs.",
+  "product": "Exact product or service supplied by the user",
+  "target_customer": "Exact target customer supplied by the user",
+  "key_benefits": "Explain each supplied benefit in customer-friendly language",
   "pitch_tone": "Selected tone",
-  "call_to_action": "Relevant call to action"
+  "call_to_action": "A strong and relevant final call to action"
 }
 
-Never substitute an unrelated product or invent product features.
+SALES PITCH REQUIREMENTS:
+
+1. Start with an engaging greeting or attention-grabbing hook.
+2. Connect with the target customer's needs, interests or daily life.
+3. Introduce the exact product or service naturally.
+4. Explain every supplied benefit and why it matters to the customer.
+5. Make the pitch persuasive, natural and conversational.
+6. Adapt the writing style to the selected tone.
+7. Include a convincing closing and a clear reason to take action.
+8. Avoid repeating the user's input word for word.
+9. Make the pitch detailed enough to be useful in a real sales conversation.
+10. Do not use unnecessary filler or generic sentences.
+
+IMPORTANT:
+- Use only the product features and benefits supplied by the user.
+- Never invent ingredients, certifications, clinical results, guarantees or product claims.
+- Do not invent discounts, prices or offers.
+- Do not use the same short template for every product.
+- Return valid JSON only. No Markdown fences or extra text.
 """
 
+    # ==========================================
+    # CAMPAIGN GENERATOR
+    # ==========================================
+
     else:
+
         system_prompt = """
-You are an expert digital marketing strategist.
+You are MarketAI, an expert digital marketing strategist and creative campaign planner.
+
+Create a practical, original and engaging marketing campaign using the exact user input.
 
 Return ONLY valid JSON:
+
 {
-  "campaign_title": "Campaign title",
-  "tagline": "Creative tagline",
+  "campaign_title": "Creative campaign title",
+  "tagline": "Memorable campaign tagline",
   "target_audience": "Target audience",
   "platform": "Marketing platform",
   "campaign_goal": "Campaign goal",
-  "content_tone": "Content tone",
-  "content_idea": "Detailed content idea",
-  "caption": "Ready-to-use social media caption",
-  "call_to_action": "Call to action",
-  "additional_details": "Additional details"
+  "content_tone": "Selected tone",
+  "content_idea": "Detailed campaign content idea with practical execution steps",
+  "caption": "Ready-to-use, engaging social media caption",
+  "call_to_action": "Strong call to action",
+  "additional_details": "Useful campaign suggestions and execution details"
 }
 
-Follow the user's exact product, audience, platform and campaign goal.
+Requirements:
+- Follow the user's exact product, audience, platform and campaign goal.
+- Create original content, not a repetition of the input.
+- Make the campaign relevant to the selected audience.
+- Provide practical marketing ideas.
+- Do not invent product features, statistics, prices or results.
+- Return valid JSON only. No Markdown fences or extra text.
 """
+
+    # ==========================================
+    # GROQ API REQUEST
+    # ==========================================
 
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -160,14 +223,21 @@ Follow the user's exact product, audience, platform and campaign goal.
     payload = {
         "model": GROQ_MODEL,
         "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": enhanced_prompt}
+            {
+                "role": "system",
+                "content": system_prompt
+            },
+            {
+                "role": "user",
+                "content": enhanced_prompt
+            }
         ],
-        "temperature": 0.3,
+        "temperature": 0.5 if is_sales_pitch else 0.3,
         "max_completion_tokens": 2500
     }
 
     try:
+
         response = requests.post(
             GROQ_API_URL,
             headers=headers,
@@ -181,38 +251,49 @@ Follow the user's exact product, audience, platform and campaign goal.
             )
 
         result = response.json()
+
         ai_text = result["choices"][0]["message"]["content"]
 
         if not ai_text:
             raise RuntimeError("Groq returned an empty response.")
 
-        # Handle optional Markdown code fences
+        # Remove optional Markdown code fences
+
         ai_text = ai_text.strip()
 
         if ai_text.startswith("```"):
+
             ai_text = ai_text.split("\n", 1)[-1]
+
             if ai_text.endswith("```"):
                 ai_text = ai_text[:-3].strip()
 
         generated = json.loads(ai_text)
+
         generated["mode"] = "Groq Cloud - AI Generated"
 
         return generated
 
     except requests.exceptions.Timeout:
+
         raise RuntimeError(
             "Groq API request timed out. Please try again."
         )
 
     except requests.exceptions.RequestException as error:
+
         raise RuntimeError(
             f"Unable to connect to Groq API: {error}"
         )
 
     except json.JSONDecodeError:
+
         raise RuntimeError(
             "Groq returned invalid JSON. Please try generating again."
         )
 
     except (KeyError, IndexError, TypeError):
-        raise RuntimeError("Groq returned an invalid response.")
+
+        raise RuntimeError(
+            "Groq returned an invalid response."
+        )
