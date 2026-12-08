@@ -1,28 +1,29 @@
 
 import { useState } from "react";
 import {
-  HelpCircle,
-  BookOpen,
+  LifeBuoy,
   MessageCircle,
-  Mail,
-  Search,
+  Send,
+  Bot,
+  User,
+  Sparkles,
+  Trash2,
+  BookOpen,
+  HelpCircle,
   ChevronDown,
   ChevronUp,
-  Send,
-  Zap,
-  BarChart3,
-  Users,
-  Megaphone,
-  Settings,
-  LifeBuoy,
+  Mail,
   CheckCircle,
   AlertCircle,
+  Megaphone,
+  Users,
+  BarChart3,
   BrainCircuit,
+  Target,
   CalendarDays,
   History,
+  Settings,
   MessageSquareText,
-  Target,
-  X,
 } from "lucide-react";
 
 const API_URL = "https://marketai-kwq2.onrender.com";
@@ -36,12 +37,12 @@ const faqs = [
   {
     question: "How do I generate a marketing campaign?",
     answer:
-      "Open Campaign Generator, enter your product or service, target audience, platform and campaign goal. Select your preferred tone and click Generate Campaign to create AI-powered content.",
+      "Open Campaign Generator, enter your product or service, target audience, platform and campaign goal. Select your preferred tone and click Generate Campaign.",
   },
   {
     question: "How can I generate a sales pitch?",
     answer:
-      "Open Sales Pitch Generator, enter your product details, customer information and product benefits. Select a tone and generate an AI-powered sales pitch.",
+      "Open Sales Pitch Generator, enter your product details, customer information and product benefits. Select a tone and generate your sales pitch.",
   },
   {
     question: "How can I manage my leads?",
@@ -66,22 +67,22 @@ const faqs = [
   {
     question: "What is Predictive Analytics?",
     answer:
-      "Predictive Analytics displays available lead and source performance insights to support business decision-making.",
+      "Predictive Analytics displays available lead and source performance insights to support business decisions.",
   },
   {
     question: "How does Competitor Analysis work?",
     answer:
-      "Open Competitor Analysis, add competitor details, enter your business name and description, select competitors and generate an AI-based competitor analysis report.",
+      "Open Competitor Analysis, enter your business and competitor details, and generate an AI-based competitor analysis report.",
   },
   {
     question: "How can I compare campaigns?",
     answer:
-      "Open Campaign Comparison, add campaign performance figures and select up to two campaigns. Compare engagement rate, click-through rate, conversion rate and cost per conversion.",
+      "Open Campaign Comparison, add campaign performance figures and compare engagement rate, click-through rate, conversion rate and cost per conversion.",
   },
   {
     question: "Where can I see my previous campaigns?",
     answer:
-      "Open the History section to view previously generated campaigns, sales pitches and saved competitor analysis reports.",
+      "Open History to view previously generated campaigns, sales pitches and saved competitor analysis reports.",
   },
   {
     question: "What is the Calendar module?",
@@ -93,11 +94,6 @@ const faqs = [
     answer:
       "Open Settings to manage the preferences available in your MarketAI application.",
   },
-  {
-    question: "How can I contact support?",
-    answer:
-      "Go to Contact Support, enter your name, email, subject and message, then click Send Message to submit your query.",
-  },
 ];
 
 const guides = [
@@ -108,7 +104,7 @@ const guides = [
   },
   {
     title: "Sales Pitch Generator",
-    description: "Generate structured and personalized sales pitches.",
+    description: "Generate personalized sales pitches.",
     icon: MessageSquareText,
   },
   {
@@ -128,17 +124,17 @@ const guides = [
   },
   {
     title: "Predictive Analytics",
-    description: "Explore available lead and source performance insights.",
+    description: "Explore lead and source performance insights.",
     icon: BrainCircuit,
   },
   {
     title: "Competitor Analysis",
-    description: "Generate AI-based competitor analysis reports.",
+    description: "Generate competitor analysis reports.",
     icon: Target,
   },
   {
     title: "Campaign Comparison",
-    description: "Compare the performance of two campaigns.",
+    description: "Compare the performance of campaigns.",
     icon: BarChart3,
   },
   {
@@ -148,19 +144,35 @@ const guides = [
   },
   {
     title: "History",
-    description: "View previously generated content and reports.",
+    description: "View previously generated content.",
     icon: History,
   },
   {
     title: "Settings",
-    description: "Manage available application preferences.",
+    description: "Manage application preferences.",
     icon: Settings,
   },
 ];
 
+const suggestions = [
+  "How do I generate a sales pitch?",
+  "Explain Lead Scoring",
+  "How does Competitor Analysis work?",
+  "How can I improve my marketing campaign?",
+];
+
 export default function HelpSupport() {
+  const [chatMessages, setChatMessages] = useState([
+    {
+      role: "assistant",
+      content:
+        "Hi! I'm MarketAI Support Assistant. 👋 Ask me anything about MarketAI, sales, marketing or how to use the application. I'm here to help!",
+    },
+  ]);
+
+  const [chatInput, setChatInput] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
   const [activeFAQ, setActiveFAQ] = useState(null);
-  const [search, setSearch] = useState("");
 
   const [form, setForm] = useState({
     name: "",
@@ -173,24 +185,80 @@ export default function HelpSupport() {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
 
-  
-const normalizeText = (text) =>
-  text.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const handleChatSubmit = async (e, suggestedQuestion) => {
+    e?.preventDefault();
 
-const searchText = normalizeText(search);
+    const question = (suggestedQuestion || chatInput).trim();
 
-const filteredFAQs = faqs.filter(
-  (faq) =>
-    normalizeText(faq.question).includes(searchText) ||
-    normalizeText(faq.answer).includes(searchText)
-);
+    if (!question || chatLoading) return;
 
-const filteredGuides = guides.filter(
-  (guide) =>
-    normalizeText(guide.title).includes(searchText) ||
-    normalizeText(guide.description).includes(searchText)
-);
+    const history = chatMessages.slice(1).map((message) => ({
+      role: message.role,
+      content: message.content,
+    }));
 
+    setChatMessages((prev) => [
+      ...prev,
+      { role: "user", content: question },
+    ]);
+
+    setChatInput("");
+    setChatLoading(true);
+
+    try {
+      const response = await fetch(`${API_URL}/api/support-chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          question,
+          history,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          typeof data.detail === "string"
+            ? data.detail
+            : "Unable to get an answer. Please try again."
+        );
+      }
+
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: data.answer,
+        },
+      ]);
+    } catch (err) {
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content:
+            err.message || "Unable to connect to MarketAI. Please try again.",
+        },
+      ]);
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
+  const clearChat = () => {
+    if (chatLoading) return;
+
+    setChatMessages([
+      {
+        role: "assistant",
+        content:
+          "Chat cleared! 👋 What would you like to know about MarketAI?",
+      },
+    ]);
+  };
 
   const handleChange = (e) => {
     setForm({
@@ -221,7 +289,7 @@ const filteredGuides = guides.filter(
         throw new Error(
           typeof data.detail === "string"
             ? data.detail
-            : "Unable to submit your message. Please try again."
+            : "Unable to submit your message."
         );
       }
 
@@ -234,8 +302,7 @@ const filteredGuides = guides.filter(
       });
     } catch (err) {
       setError(
-        err.message ||
-          "Unable to connect to the server. Please try again."
+        err.message || "Unable to connect to the server. Please try again."
       );
     } finally {
       setLoading(false);
@@ -244,8 +311,7 @@ const filteredGuides = guides.filter(
 
   return (
     <main className="min-h-screen space-y-8 bg-[#0B1220] p-4 text-white sm:p-6 lg:p-8">
-
-      {/* PAGE HEADER */}
+      {/* HEADER */}
       <section>
         <div className="flex items-center gap-3">
           <div className="rounded-xl bg-violet-500/15 p-3">
@@ -253,227 +319,166 @@ const filteredGuides = guides.filter(
           </div>
 
           <div>
-            <h1 className="text-2xl font-bold text-white">
-              Help & Support
-            </h1>
+            <h1 className="text-2xl font-bold">Help & Support</h1>
             <p className="mt-1 text-sm text-slate-400">
-              We're here to help you get the most out of MarketAI.
+              Your AI-powered assistant for MarketAI.
             </p>
           </div>
         </div>
       </section>
 
-      {/* SEARCH HELP */}
-      <section>
-        <div className="mb-4">
-          <h2 className="text-xl font-semibold text-white">
-            How can we help you today?
-          </h2>
-          <p className="mt-1 text-sm text-slate-400">
-            Find answers, explore guides and get support for your questions.
-          </p>
+      {/* AI CHAT */}
+      <section className="overflow-hidden rounded-2xl border border-slate-700 bg-[#111C30]">
+        <div className="flex items-center justify-between border-b border-slate-700 p-4 sm:p-5">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-violet-500/15 p-3">
+              <Bot size={25} className="text-violet-400" />
+            </div>
+
+            <div>
+              <h2 className="font-semibold text-white">
+                MarketAI AI Assistant
+              </h2>
+              <p className="mt-1 flex items-center gap-2 text-xs text-emerald-400">
+                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                AI-powered support
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={clearChat}
+            disabled={chatLoading}
+            className="flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-400 transition hover:border-red-500/50 hover:text-red-400 disabled:opacity-40"
+          >
+            <Trash2 size={16} />
+            <span className="hidden sm:inline">Clear Chat</span>
+          </button>
         </div>
 
-        <div className="relative">
-          <Search
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-            size={20}
-          />
-
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setActiveFAQ(null);
-            }}
-            placeholder="Search for help... Try Sales Pitch, Campaign, Leads..."
-            className="w-full rounded-xl border border-slate-700 bg-[#111C30] py-4 pl-12 pr-12 text-white outline-none placeholder:text-slate-500 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20"
-          />
-
-          {search && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearch("");
-                setActiveFAQ(null);
-              }}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
-              title="Clear search"
+        {/* CHAT MESSAGES */}
+        <div className="max-h-[520px] min-h-[350px] space-y-5 overflow-y-auto p-4 sm:p-6">
+          {chatMessages.map((message, index) => (
+            <div
+              key={index}
+              className={`flex gap-3 ${
+                message.role === "user" ? "justify-end" : "justify-start"
+              }`}
             >
-              <X size={19} />
-            </button>
+              {message.role === "assistant" && (
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-violet-500/20">
+                  <Bot size={20} className="text-violet-400" />
+                </div>
+              )}
+
+              <div
+                className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-7 sm:max-w-[75%] ${
+                  message.role === "user"
+                    ? "rounded-br-sm bg-violet-600 text-white"
+                    : "rounded-bl-sm border border-slate-700 bg-[#0B1220] text-slate-200"
+                }`}
+              >
+                {message.content}
+              </div>
+
+              {message.role === "user" && (
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-700">
+                  <User size={19} className="text-white" />
+                </div>
+              )}
+            </div>
+          ))}
+
+          {chatLoading && (
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-500/20">
+                <Bot size={20} className="text-violet-400" />
+              </div>
+
+              <div className="rounded-2xl border border-slate-700 bg-[#0B1220] px-4 py-3 text-sm text-slate-400">
+                <span className="animate-pulse">
+                  MarketAI is thinking...
+                </span>
+              </div>
+            </div>
           )}
         </div>
 
-        {searchText && (
-          <div className="mt-4 rounded-2xl border border-slate-700 bg-[#111C30] p-5">
-            <h3 className="mb-4 font-semibold text-white">
-              Search Results
-            </h3>
+        {/* SUGGESTED QUESTIONS */}
+        {chatMessages.length === 1 && (
+          <div className="border-t border-slate-700 px-4 py-4 sm:px-6">
+            <p className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <Sparkles size={15} className="text-violet-400" />
+              Try asking
+            </p>
 
-            {filteredFAQs.length === 0 &&
-            filteredGuides.length === 0 ? (
-              <div className="py-6 text-center">
-                <Search
-                  size={30}
-                  className="mx-auto mb-3 text-slate-500"
-                />
-                <p className="font-medium text-slate-300">
-                  No results found.
-                </p>
-                <p className="mt-2 text-sm text-slate-500">
-                  Try another keyword or contact support.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-5">
-                {filteredGuides.length > 0 && (
-                  <div>
-                    <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-violet-400">
-                      Help Guides
-                    </p>
-
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      {filteredGuides.map((guide) => {
-                        const Icon = guide.icon;
-
-                        return (
-                          <div
-                            key={guide.title}
-                            className="flex items-start gap-3 rounded-xl border border-slate-700 p-4"
-                          >
-                            <Icon
-                              size={21}
-                              className="mt-1 shrink-0 text-violet-400"
-                            />
-                            <div>
-                              <h4 className="font-medium text-white">
-                                {guide.title}
-                              </h4>
-                              <p className="mt-1 text-sm text-slate-400">
-                                {guide.description}
-                              </p>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {filteredFAQs.length > 0 && (
-                  <div>
-                    <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-violet-400">
-                      Helpful Answers
-                    </p>
-
-                    <div className="space-y-2">
-                      {filteredFAQs.map((faq) => {
-                        const originalIndex = faqs.indexOf(faq);
-                        const isOpen = activeFAQ === originalIndex;
-
-                        return (
-                          <div
-                            key={faq.question}
-                            className="rounded-xl border border-slate-700 p-4"
-                          >
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setActiveFAQ(
-                                  isOpen ? null : originalIndex
-                                )
-                              }
-                              className="flex w-full items-center justify-between gap-3 text-left"
-                            >
-                              <span className="font-medium text-slate-200">
-                                {faq.question}
-                              </span>
-
-                              {isOpen ? (
-                                <ChevronUp
-                                  size={19}
-                                  className="shrink-0 text-violet-400"
-                                />
-                              ) : (
-                                <ChevronDown
-                                  size={19}
-                                  className="shrink-0 text-slate-400"
-                                />
-                              )}
-                            </button>
-
-                            {isOpen && (
-                              <p className="mt-3 text-sm leading-7 text-slate-400">
-                                {faq.answer}
-                              </p>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
+            <div className="flex flex-wrap gap-2">
+              {suggestions.map((question) => (
+                <button
+                  key={question}
+                  type="button"
+                  disabled={chatLoading}
+                  onClick={() => handleChatSubmit(null, question)}
+                  className="rounded-xl border border-slate-700 bg-[#0B1220] px-3 py-2 text-left text-xs text-slate-300 transition hover:border-violet-500 hover:text-violet-300 disabled:opacity-50"
+                >
+                  {question}
+                </button>
+              ))}
+            </div>
           </div>
         )}
-      </section>
 
-      {/* HELP OPTIONS */}
-      <section>
-        <div className="grid gap-4 md:grid-cols-3">
-          {[
-            {
-              title: "Getting Started",
-              description: "Learn how to use MarketAI features and tools.",
-              icon: BookOpen,
-            },
-            {
-              title: "FAQs",
-              description: "Find quick answers to common questions.",
-              icon: HelpCircle,
-            },
-            {
-              title: "Contact Support",
-              description: "Send us your questions or feedback.",
-              icon: MessageCircle,
-            },
-          ].map((item) => {
-            const Icon = item.icon;
+        {/* CHAT INPUT */}
+        <form
+          onSubmit={handleChatSubmit}
+          className="border-t border-slate-700 p-4 sm:p-5"
+        >
+          <div className="flex items-end gap-3 rounded-xl border border-slate-700 bg-[#0B1220] p-2 focus-within:border-violet-500">
+            <textarea
+              value={chatInput}
+              onChange={(e) => setChatInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  handleChatSubmit(e);
+                }
+              }}
+              placeholder="Ask anything about MarketAI..."
+              rows={1}
+              maxLength={2000}
+              className="max-h-32 min-h-[44px] flex-1 resize-none bg-transparent px-3 py-3 text-sm text-white outline-none placeholder:text-slate-500"
+            />
 
-            return (
-              <div
-                key={item.title}
-                className="rounded-2xl border border-slate-700 bg-[#111C30] p-5"
-              >
-                <div className="mb-4 w-fit rounded-xl bg-violet-500/15 p-3">
-                  <Icon size={23} className="text-violet-400" />
-                </div>
+            <button
+              type="submit"
+              disabled={!chatInput.trim() || chatLoading}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-40"
+              title="Send message"
+            >
+              <Send size={19} />
+            </button>
+          </div>
 
-                <h3 className="font-semibold text-white">
-                  {item.title}
-                </h3>
-
-                <p className="mt-2 text-sm text-slate-400">
-                  {item.description}
-                </p>
-              </div>
-            );
-          })}
-        </div>
+          <p className="mt-2 text-center text-xs text-slate-500">
+            MarketAI AI Assistant can make mistakes. Verify important
+            information.
+          </p>
+        </form>
       </section>
 
       {/* GETTING STARTED */}
       <section>
-        <div className="mb-5">
-          <h2 className="text-xl font-semibold text-white">
-            Getting Started with MarketAI
-          </h2>
-          <p className="mt-1 text-sm text-slate-400">
-            Explore the main features of your platform.
-          </p>
+        <div className="mb-5 flex items-center gap-3">
+          <BookOpen className="text-violet-400" size={23} />
+          <div>
+            <h2 className="text-xl font-semibold">
+              Getting Started with MarketAI
+            </h2>
+            <p className="mt-1 text-sm text-slate-400">
+              Explore the main features of your platform.
+            </p>
+          </div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -486,11 +491,7 @@ const filteredGuides = guides.filter(
                 className="rounded-2xl border border-slate-700 bg-[#111C30] p-5 transition hover:border-violet-500/60"
               >
                 <Icon size={25} className="mb-4 text-violet-400" />
-
-                <h3 className="font-semibold text-white">
-                  {guide.title}
-                </h3>
-
+                <h3 className="font-semibold">{guide.title}</h3>
                 <p className="mt-2 text-sm leading-6 text-slate-400">
                   {guide.description}
                 </p>
@@ -500,16 +501,16 @@ const filteredGuides = guides.filter(
         </div>
       </section>
 
-      {/* FAQ SECTION */}
+      {/* FAQ */}
       <section className="rounded-2xl border border-slate-700 bg-[#111C30] p-5 sm:p-6">
         <div className="mb-5 flex items-center gap-3">
           <HelpCircle className="text-violet-400" size={24} />
           <div>
-            <h2 className="text-xl font-semibold text-white">
+            <h2 className="text-xl font-semibold">
               Frequently Asked Questions
             </h2>
             <p className="mt-1 text-sm text-slate-400">
-              Find answers to common questions about MarketAI.
+              Find quick answers to common questions.
             </p>
           </div>
         </div>
@@ -529,9 +530,15 @@ const filteredGuides = guides.filter(
                 </span>
 
                 {activeFAQ === index ? (
-                  <ChevronUp className="shrink-0 text-violet-400" size={20} />
+                  <ChevronUp
+                    className="shrink-0 text-violet-400"
+                    size={20}
+                  />
                 ) : (
-                  <ChevronDown className="shrink-0 text-slate-400" size={20} />
+                  <ChevronDown
+                    className="shrink-0 text-slate-400"
+                    size={20}
+                  />
                 )}
               </button>
 
@@ -553,11 +560,9 @@ const filteredGuides = guides.filter(
           </div>
 
           <div>
-            <h2 className="text-xl font-semibold text-white">
-              Contact Support
-            </h2>
+            <h2 className="text-xl font-semibold">Contact Support</h2>
             <p className="mt-1 text-sm text-slate-400">
-              Have a question? Send us a message.
+              Need more help? Send us a message.
             </p>
           </div>
         </div>
@@ -565,19 +570,16 @@ const filteredGuides = guides.filter(
         {success ? (
           <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-6">
             <CheckCircle className="mb-3 text-emerald-400" size={35} />
-
             <h3 className="text-lg font-semibold text-emerald-300">
               Message Submitted!
             </h3>
-
             <p className="mt-2 text-sm text-slate-300">
               Your message has been saved successfully.
             </p>
-
             <button
               type="button"
               onClick={() => setSuccess(false)}
-              className="mt-5 rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500"
+              className="mt-5 rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-semibold hover:bg-violet-500"
             >
               Send another message
             </button>
@@ -589,7 +591,6 @@ const filteredGuides = guides.filter(
                 <label className="mb-2 block text-sm font-medium text-slate-300">
                   Your Name
                 </label>
-
                 <input
                   name="name"
                   type="text"
@@ -607,7 +608,6 @@ const filteredGuides = guides.filter(
                 <label className="mb-2 block text-sm font-medium text-slate-300">
                   Email Address
                 </label>
-
                 <input
                   name="email"
                   type="email"
@@ -625,7 +625,6 @@ const filteredGuides = guides.filter(
               <label className="mb-2 block text-sm font-medium text-slate-300">
                 Subject
               </label>
-
               <input
                 name="subject"
                 type="text"
@@ -643,7 +642,6 @@ const filteredGuides = guides.filter(
               <label className="mb-2 block text-sm font-medium text-slate-300">
                 Message
               </label>
-
               <textarea
                 name="message"
                 required
@@ -678,8 +676,8 @@ const filteredGuides = guides.filter(
 
       {/* FOOTER */}
       <div className="flex items-center justify-center gap-2 pb-3 text-sm text-slate-500">
-        <Zap size={16} className="text-violet-400" />
-        MarketAI Help & Support
+        <Sparkles size={16} className="text-violet-400" />
+        MarketAI AI-Powered Help & Support
       </div>
     </main>
   );

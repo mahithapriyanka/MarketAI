@@ -7,6 +7,7 @@ import hmac
 import hashlib
 import base64
 import secrets
+from ai_service import generate_support_answer
 
 from fastapi import FastAPI, HTTPException, Header, Depends
 from fastapi.middleware.cors import CORSMiddleware
@@ -1150,31 +1151,39 @@ def delete_competitor(competitor_id: int):
 # GROQ-POWERED COMPETITOR ANALYSIS
 # ==================================================
 
+
 @app.post("/api/competitor-analysis")
 def analyze_competitors(request: CompetitorAnalysisRequest):
     connection = get_db()
     connection.row_factory = sqlite3.Row
     cursor = connection.cursor()
 
-    if request.competitor_ids:
-        placeholders = ",".join(
-            "?" for _ in request.competitor_ids
+    # Create analysis history table if it does not exist
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS competitor_analysis_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            business_name TEXT,
+            business_description TEXT,
+            competitors TEXT,
+            analysis TEXT,
+            mode TEXT,
+            created_at TEXT DEFAULT (datetime('now', 'localtime'))
         )
+    """)
 
+    if request.competitor_ids:
+        placeholders = ",".join("?" for _ in request.competitor_ids)
         cursor.execute(
-            f"""
-            SELECT * FROM competitors
-            WHERE id IN ({placeholders})
-            """,
+            f"SELECT * FROM competitors WHERE id IN ({placeholders})",
             request.competitor_ids
         )
     else:
         cursor.execute("SELECT * FROM competitors")
 
     competitors = [dict(row) for row in cursor.fetchall()]
-    connection.close()
 
     if not competitors:
+        connection.close()
         raise HTTPException(
             status_code=404,
             detail="Please add at least one competitor before analysis."
@@ -1185,19 +1194,18 @@ def analyze_competitors(request: CompetitorAnalysisRequest):
     for index, competitor in enumerate(competitors, start=1):
         competitor_information += f"""
         Competitor {index}:
-        Name: {competitor['name']}
-        Website: {competitor['website']}
-        Industry: {competitor['industry']}
-        Products/Services: {competitor['products']}
-        Pricing: {competitor['pricing']}
-        Known Strengths: {competitor['strengths']}
-        Known Weaknesses: {competitor['weaknesses']}
-        Additional Notes: {competitor['notes']}
+        Name: {competitor.get('name', '')}
+        Website: {competitor.get('website', '')}
+        Industry: {competitor.get('industry', '')}
+        Products/Services: {competitor.get('products', '')}
+        Pricing: {competitor.get('pricing', '')}
+        Known Strengths: {competitor.get('strengths', '')}
+        Known Weaknesses: {competitor.get('weaknesses', '')}
+        Additional Notes: {competitor.get('notes', '')}
         """
 
     prompt = f"""
-    You are MarketAI, an expert business and competitive intelligence
-    strategist.
+    You are MarketAI, an expert business and competitive intelligence strategist.
 
     Analyze the following business and its competitors.
 
@@ -1220,36 +1228,115 @@ def analyze_competitors(request: CompetitorAnalysisRequest):
     8. ACTION PLAN
 
     IMPORTANT RULES:
-    - Use the supplied information as the factual basis.
-    - Do not invent competitor statistics, revenue, market share,
-      customer counts, prices or website findings.
+    - Use supplied information as the factual basis.
+    - Do not invent statistics, revenue, market share or customer counts.
     - Clearly label assumptions and possible opportunities.
-    - If information is missing, state that more research is needed.
-    - Provide practical, specific and professional recommendations.
+    - State when more research is needed.
+    - Provide practical recommendations.
     """
 
     try:
         result = generate_ai_content(prompt)
 
+        mode = "Groq Cloud - AI Competitor Analysis"
+
+        # Save complete analysis and competitor details
+        cursor.execute("""
+            INSERT INTO competitor_analysis_history (
+                business_name,
+                business_description,
+                competitors,
+                analysis,
+                mode
+            )
+            VALUES (?, ?, ?, ?, ?)
+        """, (
+            request.business_name,
+            request.business_description,
+            json.dumps(competitors),
+            json.dumps(result),
+            mode
+        ))
+
+        connection.commit()
+        history_id = cursor.lastrowid
+        connection.close()
+
         return {
             "success": True,
-            "mode": "Groq Cloud - AI Competitor Analysis",
+            "history_id": history_id,
+            "mode": mode,
             "competitors_analyzed": len(competitors),
             "competitors": [
-                {
-                    "id": item["id"],
-                    "name": item["name"]
-                }
+                {"id": item["id"], "name": item["name"]}
                 for item in competitors
             ],
             "analysis": result
         }
 
     except Exception as error:
+        connection.close()
         raise HTTPException(
             status_code=500,
             detail=f"Competitor analysis failed: {str(error)}"
         )
+
+
+@app.get("/api/competitor-analysis-history")
+def get_competitor_analysis_history():
+    connection = get_db()
+    connection.row_factory = sqlite3.Row
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS competitor_analysis_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            business_name TEXT,
+            business_description TEXT,
+            competitors TEXT,
+            analysis TEXT,
+            mode TEXT,
+            created_at TEXT DEFAULT (datetime('now', 'localtime'))
+        )
+    """)
+
+    cursor.execute("""
+        SELECT * FROM competitor_analysis_history
+        ORDER BY id DESC
+    """)
+
+    records = [dict(row) for row in cursor.fetchall()]
+    connection.close()
+
+    for record in records:
+        record["competitors"] = json.loads(record["competitors"] or "[]")
+        record["analysis"] = json.loads(record["analysis"] or "null")
+
+    return records
+
+
+@app.delete("/api/competitor-analysis-history/{history_id}")
+def delete_competitor_analysis_history(history_id: int):
+    connection = get_db()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        DELETE FROM competitor_analysis_history
+        WHERE id = ?
+    """, (history_id,))
+
+    deleted = cursor.rowcount
+    connection.commit()
+    connection.close()
+
+    if deleted == 0:
+        raise HTTPException(
+            status_code=404,
+            detail="Competitor analysis history not found."
+        )
+
+    return {"success": True, "message": "Analysis history deleted."}
+
 
 
 # ==================================================
@@ -1387,3 +1474,27 @@ def delete_support_message(
         "success": True,
         "message": "Support message deleted successfully."
     }
+@app.post("/api/support-chat")
+def support_chat(payload: dict):
+    try:
+        question = str(payload.get("question", "")).strip()
+        chat_history = payload.get("history", [])
+
+        if not question:
+            raise HTTPException(
+                status_code=400,
+                detail="Please enter a question."
+            )
+
+        answer = generate_support_answer(question, chat_history)
+
+        return {
+            "answer": answer,
+            "mode": "Groq Cloud - AI Generated"
+        }
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=str(error)
+        )

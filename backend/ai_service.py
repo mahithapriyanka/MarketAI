@@ -326,3 +326,90 @@ Requirements:
         raise RuntimeError(
             "Groq returned an invalid response."
         )
+
+def generate_support_answer(question, chat_history=None):
+
+    api_key = os.getenv("GROQ_API_KEY")
+
+    if not api_key:
+        raise RuntimeError("GROQ_API_KEY is not configured.")
+
+    try:
+        from knowledge_base import get_relevant_context
+        context = get_relevant_context(question)
+    except Exception as error:
+        print("Support knowledge retrieval skipped:", error)
+        context = ""
+
+    messages = [
+        {
+            "role": "system",
+            "content": f"""
+You are MarketAI Support Assistant.
+
+Help users understand and use the MarketAI application.
+
+MarketAI features:
+- Campaign Generator
+- Sales Pitch Generator
+- Lead Management
+- Lead Insights
+- Lead Scoring
+- Analytics
+- Predictive Analytics
+- Competitor Analysis
+- Campaign Comparison
+- Calendar
+- History
+- Settings
+
+Answer naturally like ChatGPT.
+Understand the user's question and provide clear,
+simple, step-by-step instructions when needed.
+
+Use the following knowledge as supporting context:
+{context}
+
+Rules:
+- Answer questions about MarketAI accurately.
+- Do not invent application features or data.
+- If something is unknown, clearly say so.
+- You may answer general sales and marketing questions too.
+- Remember previous messages in the conversation.
+- Keep answers helpful and easy to understand.
+"""
+        }
+    ]
+
+    if chat_history:
+        messages.extend(chat_history[-10:])
+
+    messages.append({
+        "role": "user",
+        "content": question
+    })
+
+    response = requests.post(
+        GROQ_API_URL,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json"
+        },
+        json={
+            "model": GROQ_MODEL,
+            "messages": messages,
+            "temperature": 0.5,
+            "max_completion_tokens": 1500
+        },
+        timeout=120
+    )
+
+    if not response.ok:
+        raise RuntimeError(f"Groq API error: {response.text}")
+
+    answer = response.json()["choices"][0]["message"]["content"]
+
+    if not answer:
+        raise RuntimeError("Groq returned an empty answer.")
+
+    return answer.strip()
