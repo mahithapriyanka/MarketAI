@@ -173,19 +173,24 @@ export default function HelpSupport() {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
 
-  const searchText = search.trim().toLowerCase();
+  
+const normalizeText = (text) =>
+  text.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-  const filteredFAQs = faqs.filter(
-    (faq) =>
-      faq.question.toLowerCase().includes(searchText) ||
-      faq.answer.toLowerCase().includes(searchText)
-  );
+const searchText = normalizeText(search);
 
-  const filteredGuides = guides.filter(
-    (guide) =>
-      guide.title.toLowerCase().includes(searchText) ||
-      guide.description.toLowerCase().includes(searchText)
-  );
+const filteredFAQs = faqs.filter(
+  (faq) =>
+    normalizeText(faq.question).includes(searchText) ||
+    normalizeText(faq.answer).includes(searchText)
+);
+
+const filteredGuides = guides.filter(
+  (guide) =>
+    normalizeText(guide.title).includes(searchText) ||
+    normalizeText(guide.description).includes(searchText)
+);
+
 
   const handleChange = (e) => {
     setForm({
