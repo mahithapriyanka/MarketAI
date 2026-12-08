@@ -17,6 +17,7 @@ export default function History() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState(null);
   const [error, setError] = useState("");
 
   const loadHistory = useCallback(async () => {
@@ -24,7 +25,6 @@ export default function History() {
     setError("");
 
     try {
-      // Load locally saved campaign history
       let savedHistory = [];
 
       try {
@@ -32,14 +32,11 @@ export default function History() {
           localStorage.getItem("marketai_history") || "[]"
         );
 
-        if (!Array.isArray(savedHistory)) {
-          savedHistory = [];
-        }
+        if (!Array.isArray(savedHistory)) savedHistory = [];
       } catch {
         savedHistory = [];
       }
 
-      // Load sales pitches from backend database
       const response = await fetch(`${API_URL}/api/sales-pitches`);
 
       if (!response.ok) {
@@ -52,7 +49,6 @@ export default function History() {
         ? data
         : data.sales_pitches || data.pitches || [];
 
-      // Convert database pitches into History items
       const formattedPitches = salesPitches.map((pitch) => ({
         id: `database-pitch-${pitch.id}`,
         databaseId: pitch.id,
@@ -75,7 +71,6 @@ export default function History() {
         created_at: pitch.created_at,
       }));
 
-      // Combine campaigns and database sales pitches
       const combinedHistory = [
         ...savedHistory.map((item) => ({
           ...item,
@@ -84,7 +79,6 @@ export default function History() {
         ...formattedPitches,
       ];
 
-      // Sort newest first
       combinedHistory.sort((a, b) => {
         const dateA = new Date(
           a.created_at || a.timestamp || a.date || 0
@@ -100,11 +94,8 @@ export default function History() {
       setHistory(combinedHistory);
     } catch (err) {
       console.error("History loading error:", err);
-      setError(
-        "Unable to load database sales pitches. Please refresh."
-      );
+      setError("Unable to load database sales pitches. Please refresh.");
 
-      // Still show locally saved campaigns if backend is unavailable
       try {
         const savedHistory = JSON.parse(
           localStorage.getItem("marketai_history") || "[]"
@@ -130,41 +121,67 @@ export default function History() {
     loadHistory();
   }, [loadHistory]);
 
-  const deleteItem = (id) => {
+  const deleteItem = async (id) => {
     const item = history.find((entry) => entry.id === id);
 
-    // Database sales pitches cannot be deleted through the current API
-    if (item?.source === "database") {
-      alert(
-        "This sales pitch is saved in the database. Database delete API is not connected yet."
+    if (!item) return;
+
+    const confirmed = window.confirm(
+      `Are you sure you want to delete this ${item.type}?`
+    );
+
+    if (!confirmed) return;
+
+    setDeletingId(id);
+    setError("");
+
+    try {
+      if (item.source === "database") {
+        const response = await fetch(
+          `${API_URL}/api/sales-pitches/${item.databaseId}`,
+          {
+            method: "DELETE",
+          }
+        );
+
+        if (!response.ok) {
+          const result = await response.json().catch(() => ({}));
+          throw new Error(
+            result.detail || "Failed to delete sales pitch."
+          );
+        }
+      } else {
+        const updatedHistory = history.filter(
+          (entry) => entry.id !== id
+        );
+
+        const localItems = updatedHistory
+          .filter((entry) => entry.source !== "database")
+          .map(({ source, ...entry }) => entry);
+
+        localStorage.setItem(
+          "marketai_history",
+          JSON.stringify(localItems)
+        );
+      }
+
+      setHistory((previous) =>
+        previous.filter((entry) => entry.id !== id)
       );
-      return;
+    } catch (err) {
+      console.error("Delete error:", err);
+      setError(err.message || "Unable to delete this item.");
+    } finally {
+      setDeletingId(null);
     }
-
-    const updatedHistory = history.filter(
-      (entry) => entry.id !== id
-    );
-
-    setHistory(updatedHistory);
-
-    const localItems = updatedHistory.filter(
-      (entry) => entry.source !== "database"
-    );
-
-    localStorage.setItem(
-      "marketai_history",
-      JSON.stringify(
-        localItems.map(({ source, ...item }) => item)
-      )
-    );
   };
 
   const clearHistory = () => {
-    const confirmClear = window.confirm(
+    const confirmed = window.confirm(
       "Clear all locally saved campaign history? Database sales pitches will remain saved."
     );
 
-    if (!confirmClear) return;
+    if (!confirmed) return;
 
     localStorage.removeItem("marketai_history");
 
@@ -191,7 +208,6 @@ export default function History() {
           <h1 className="text-2xl font-bold text-slate-800">
             History
           </h1>
-
           <p className="text-slate-500 mt-1">
             View your previously generated marketing content.
           </p>
@@ -216,7 +232,6 @@ export default function History() {
             className="absolute left-3 top-3 text-slate-400"
             size={18}
           />
-
           <input
             type="text"
             placeholder="Search history..."
@@ -319,15 +334,18 @@ export default function History() {
                     </div>
                   </div>
 
-                  {item.source !== "database" && (
-                    <button
-                      onClick={() => deleteItem(item.id)}
-                      className="text-red-500 hover:text-red-700 p-2"
-                      title="Delete"
-                    >
+                  <button
+                    onClick={() => deleteItem(item.id)}
+                    disabled={deletingId === item.id}
+                    className="text-red-500 hover:text-red-700 hover:bg-red-50 p-2 rounded-lg disabled:opacity-50"
+                    title="Delete"
+                  >
+                    {deletingId === item.id ? (
+                      <RefreshCw size={18} className="animate-spin" />
+                    ) : (
                       <Trash2 size={18} />
-                    </button>
-                  )}
+                    )}
+                  </button>
                 </div>
               );
             })}
@@ -338,11 +356,7 @@ export default function History() {
               size={40}
               className="mx-auto mb-3 opacity-50"
             />
-
-            <p className="font-semibold">
-              No history found.
-            </p>
-
+            <p className="font-semibold">No history found.</p>
             <p className="text-sm mt-2">
               Generate a campaign or sales pitch to see it here.
             </p>
