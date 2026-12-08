@@ -33,6 +33,10 @@ const inputClass =
 const selectClass =
   "w-full rounded-xl border border-white/10 bg-[#0B0D19] px-4 py-3 text-sm text-white outline-none focus:border-violet-500";
 
+function notifyThemeChange() {
+  window.dispatchEvent(new Event("marketai-theme-change"));
+}
+
 function Section({ icon: Icon, title, description, children }) {
   return (
     <section className="rounded-2xl border border-white/10 bg-[#121629] p-5 md:p-6">
@@ -100,18 +104,44 @@ export default function Settings() {
   }, []);
 
   const update = (key, value) => {
-    setSettings((prev) => ({ ...prev, [key]: value }));
+    setSettings((prev) => {
+      const updated = { ...prev, [key]: value };
+
+      if (key === "theme") {
+        try {
+          const stored = JSON.parse(
+            localStorage.getItem(STORAGE_KEY) || "{}"
+          );
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({ ...stored, theme: value })
+          );
+          notifyThemeChange();
+        } catch {
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({ ...updated })
+          );
+          notifyThemeChange();
+        }
+      }
+
+      return updated;
+    });
+
     setSaved(false);
   };
 
   const saveSettings = () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    notifyThemeChange();
     setSaved(true);
   };
 
   const resetSettings = () => {
     setSettings(defaultSettings);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultSettings));
+    notifyThemeChange();
     setSaved(true);
   };
 
@@ -183,8 +213,7 @@ export default function Settings() {
             </Field>
 
             <p className="mt-3 text-xs text-slate-500">
-              Theme preference is saved here. Applying it across the entire
-              application requires connecting the global theme system.
+              Your theme preference is applied and saved automatically.
             </p>
           </Section>
 

@@ -1,1 +1,40 @@
-@import "tailwindcss";
+
+/* MarketAI Global Light Theme */
+
+[data-theme="light"] {
+  background: #f8fafc;
+  color: #0f172a;
+  color-scheme: light;
+}
+
+[data-theme="light"] main {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] section {
+  background: #ffffff !important;
+  border-color: #e2e8f0 !important;
+}
+
+[data-theme="light"] h1,
+[data-theme="light"] h2,
+[data-theme="light"] h3,
+[data-theme="light"] p,
+[data-theme="light"] label {
+  color: #1e293b;
+}
+
+[data-theme="light"] input,
+[data-theme="light"] select,
+[data-theme="light"] textarea {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+[data-theme="light"] aside,
+[data-theme="light"] nav {
+  background-color: #ffffff;
+  color: #0f172a;
+}
