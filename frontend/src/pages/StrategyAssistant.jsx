@@ -37,11 +37,22 @@ const sections = [
   { title: "Action Plan", icon: CalendarDays }
 ];
 
-// Convert backend errors into readable messages
+const inputClass =
+  "w-full rounded-xl border border-white/10 bg-[#0b1020] px-3 py-3 text-sm text-white outline-none transition focus:border-violet-400";
+
+function Field({ label, children }) {
+  return (
+    <label className="mb-4 block">
+      <span className="mb-2 block text-xs font-medium text-slate-400">
+        {label}
+      </span>
+      {children}
+    </label>
+  );
+}
+
 function getErrorMessage(error) {
-  if (typeof error === "string") {
-    return error;
-  }
+  if (typeof error === "string") return error;
 
   if (Array.isArray(error)) {
     return error
@@ -53,12 +64,7 @@ function getErrorMessage(error) {
             ? item.loc.join(" → ")
             : "";
 
-          return [
-            location,
-            item.msg || item.message || JSON.stringify(item)
-          ]
-            .filter(Boolean)
-            .join(": ");
+          return `${location ? location + ": " : ""}${item.msg || item.message || JSON.stringify(item)}`;
         }
 
         return String(item);
@@ -67,43 +73,37 @@ function getErrorMessage(error) {
   }
 
   if (error && typeof error === "object") {
-    return (
-      error.message ||
-      error.msg ||
-      error.error ||
-      error.detail ||
-      JSON.stringify(error, null, 2)
+    return getErrorMessage(
+      error.detail || error.message || error.error || JSON.stringify(error)
     );
   }
 
   return "Something went wrong. Please try again.";
 }
 
-// Convert nested API responses into readable text
 function formatResult(value, heading = "") {
-  if (value === null || value === undefined) {
-    return "";
-  }
+  if (value === null || value === undefined) return "";
 
-  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
-    return heading
-      ? `${heading}\n${String(value)}`
-      : String(value);
+  if (
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean"
+  ) {
+    return heading ? `${heading}\n${String(value)}` : String(value);
   }
 
   if (Array.isArray(value)) {
     return value
-      .map((item, index) => {
-        return formatResult(item, `Item ${index + 1}`);
-      })
+      .map((item, index) => formatResult(item, `Item ${index + 1}`))
       .filter(Boolean)
       .join("\n\n");
   }
 
   if (typeof value === "object") {
     return Object.entries(value)
-      .filter(([key]) =>
-        !["mode", "success", "status"].includes(key.toLowerCase())
+      .filter(
+        ([key]) =>
+          !["mode", "success", "status"].includes(key.toLowerCase())
       )
       .map(([key, item]) => {
         const title = key
@@ -134,9 +134,7 @@ export default function StrategyAssistant() {
   };
 
   const generateStrategy = async (event) => {
-    if (event?.preventDefault) {
-      event.preventDefault();
-    }
+    event?.preventDefault();
 
     if (loading) return;
 
@@ -148,7 +146,7 @@ export default function StrategyAssistant() {
     const strategyPrompt = `
 You are an experienced marketing strategy consultant.
 
-Create a detailed, practical marketing strategy for this business.
+Create a detailed and practical marketing strategy for this business.
 
 BUSINESS INFORMATION
 
@@ -181,14 +179,14 @@ GENERATE THESE FIVE MAIN SECTIONS:
 
 3. MARKETING CHANNELS
 - Recommended marketing platforms
-- Why each platform is suitable
+- Reasons for choosing each platform
 - Content recommendations
 - Promotion methods
 
 4. BUDGET ALLOCATION
 - Divide the available budget into suitable activities
 - Give amounts in Indian Rupees
-- Make sure the allocation does not exceed the given budget
+- Ensure allocation does not exceed the given budget
 - Explain each allocation
 
 5. ACTION PLAN
@@ -203,7 +201,7 @@ IMPORTANT:
 - Do not invent business performance data.
 - Use clear headings and readable formatting.
 - Make the strategy specific to the supplied business.
-- Keep the response useful for a real business.
+- Make the response useful for a real business.
 `;
 
     try {
@@ -213,12 +211,7 @@ IMPORTANT:
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          product: `${form.business} - ${form.product}`,
-          target_audience: form.audience,
-          platform: form.platform,
-          goal: form.goal,
-          tone: form.tone,
-          additional_details: strategyPrompt
+          prompt: strategyPrompt
         })
       });
 
@@ -228,39 +221,40 @@ IMPORTANT:
         data = await response.json();
       } catch {
         throw new Error(
-          "The server returned an invalid response. Please try again."
+          `Invalid server response. HTTP status: ${response.status}`
         );
       }
 
       if (!response.ok) {
-        const message =
-          data?.detail ||
-          data?.message ||
-          data?.error ||
-          `Server error (${response.status})`;
-
-        throw new Error(getErrorMessage(message));
-      }
-
-      if (
-        data &&
-        typeof data === "object" &&
-        data.success === false
-      ) {
         throw new Error(
           getErrorMessage(
-            data.detail || data.message || data.error
+            data?.detail || data?.message || data?.error ||
+            `Server error: ${response.status}`
           )
         );
       }
 
+      if (data?.success === false) {
+        throw new Error(
+          getErrorMessage(data.detail || data.message || data.error)
+        );
+      }
+
+      if (
+        data === null ||
+        data === undefined ||
+        (typeof data === "object" && Object.keys(data).length === 0)
+      ) {
+        throw new Error("The server returned an empty result.");
+      }
+
       setResult(data);
+
     } catch (err) {
-      console.error("Strategy generation error:", err);
+      console.error("AI Strategy Error:", err);
 
       setError(
-        getErrorMessage(err?.message || err) ||
-        "Unable to connect to the AI service."
+        getErrorMessage(err?.message || err)
       );
     } finally {
       setLoading(false);
@@ -280,9 +274,7 @@ IMPORTANT:
       await navigator.clipboard.writeText(resultText);
       setCopied(true);
 
-      setTimeout(() => {
-        setCopied(false);
-      }, 1800);
+      setTimeout(() => setCopied(false), 1800);
     } catch {
       setError(
         "Unable to copy. Please select and copy the strategy manually."
@@ -293,7 +285,7 @@ IMPORTANT:
   return (
     <div className="min-h-screen space-y-6 bg-[#0b1020] p-4 text-white sm:p-6">
 
-      {/* Page Header */}
+      {/* Header */}
       <div>
         <p className="mb-2 text-xs font-semibold tracking-[0.2em] text-violet-400">
           MARKET INTELLIGENCE
@@ -324,6 +316,7 @@ IMPORTANT:
             className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#141b2e] p-3"
           >
             <Icon size={18} className="shrink-0 text-violet-400" />
+
             <span className="text-xs font-medium text-slate-300">
               {title}
             </span>
@@ -331,7 +324,7 @@ IMPORTANT:
         ))}
       </div>
 
-      {/* Business Information Form */}
+      {/* Business Form */}
       <form
         onSubmit={generateStrategy}
         className="rounded-2xl border border-white/10 bg-[#141b2e] p-5 sm:p-6"
@@ -518,17 +511,18 @@ IMPORTANT:
         </button>
       </form>
 
-      {/* Error Message */}
+      {/* Error */}
       {error && (
         <div className="whitespace-pre-wrap break-words rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">
           <p className="mb-1 font-semibold">
             Strategy Generation Error
           </p>
+
           {error}
         </div>
       )}
 
-      {/* Generated Strategy */}
+      {/* Generated Result */}
       {result && (
         <section className="space-y-4 rounded-2xl border border-violet-400/20 bg-[#141b2e] p-5 sm:p-6">
 
@@ -552,11 +546,7 @@ IMPORTANT:
               onClick={copyResult}
               className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm hover:bg-white/5"
             >
-              {copied ? (
-                <Check size={16} />
-              ) : (
-                <Copy size={16} />
-              )}
+              {copied ? <Check size={16} /> : <Copy size={16} />}
 
               {copied ? "Copied" : "Copy Strategy"}
             </button>
@@ -578,20 +568,5 @@ IMPORTANT:
         </section>
       )}
     </div>
-  );
-}
-
-const inputClass =
-  "w-full rounded-xl border border-white/10 bg-[#0b1020] px-3 py-3 text-sm text-white outline-none transition focus:border-violet-400";
-
-function Field({ label, children }) {
-  return (
-    <label className="mb-4 block">
-      <span className="mb-2 block text-xs font-medium text-slate-400">
-        {label}
-      </span>
-
-      {children}
-    </label>
   );
 }
