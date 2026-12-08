@@ -32,7 +32,10 @@ function Layout() {
 
         <Routes>
           <Route path="/" element={<Dashboard />} />
+
           <Route path="/campaigns" element={<CampaignGenerator />} />
+          <Route path="/campaign-generator" element={<CampaignGenerator />} />
+
           <Route path="/sales-pitch" element={<SalesPitch />} />
           <Route path="/leads" element={<LeadManagement />} />
           <Route path="/insights" element={<LeadInsights />} />
@@ -62,14 +65,22 @@ function Layout() {
           />
 
           <Route path="/ai-strategy" element={<StrategyAssistant />} />
-
           <Route path="/roi-calculator" element={<ROICalculator />} />
-
           <Route path="/reports" element={<Reports />} />
-
           <Route path="/settings" element={<Settings />} />
-
           <Route path="/help-support" element={<HelpSupport />} />
+
+          <Route
+            path="*"
+            element={
+              <div className="p-8 text-white">
+                <h1 className="text-2xl font-bold">404 - Page Not Found</h1>
+                <p className="mt-2 text-slate-400">
+                  The page you are looking for does not exist.
+                </p>
+              </div>
+            }
+          />
         </Routes>
       </div>
     </div>
