@@ -19,6 +19,7 @@ import CampaignComparison from "./pages/CampaignComparison";
 import StrategyAssistant from "./pages/StrategyAssistant";
 import ROICalculator from "./pages/ROICalculator";
 import Reports from "./pages/Reports";
+import Settings from "./pages/Settings";
 
 function Layout() {
   return (
@@ -64,6 +65,8 @@ function Layout() {
           <Route path="/roi-calculator" element={<ROICalculator />} />
 
           <Route path="/reports" element={<Reports />} />
+
+          <Route path="/settings" element={<Settings />} />
         </Routes>
       </div>
     </div>
