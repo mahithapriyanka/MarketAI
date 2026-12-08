@@ -8,10 +8,10 @@ import {
   Check,
   RefreshCw,
   Send,
-  Instagram,
-  Linkedin,
-  Facebook,
-  Youtube,
+  Camera,
+  BriefcaseBusiness,
+  Users,
+  PlayCircle,
   Mail,
   Globe,
   ChevronDown,
@@ -25,10 +25,10 @@ import {
 const API = "https://marketai-kwq2.onrender.com";
 
 const platforms = [
-  { name: "Instagram", icon: Instagram },
-  { name: "Facebook", icon: Facebook },
-  { name: "LinkedIn", icon: Linkedin },
-  { name: "YouTube", icon: Youtube },
+  { name: "Instagram", icon: Camera },
+  { name: "Facebook", icon: Users },
+  { name: "LinkedIn", icon: BriefcaseBusiness },
+  { name: "YouTube", icon: PlayCircle },
   { name: "Email", icon: Mail },
   { name: "Other", icon: Globe },
 ];
@@ -361,7 +361,6 @@ ${result.call_to_action || ""}
 
   return (
     <div className="min-h-screen space-y-6 bg-[#090d18] p-4 text-white sm:p-6 lg:p-8">
-      {/* PAGE HEADER */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <div className="mb-2 flex items-center gap-2 text-xs font-medium text-violet-300">
@@ -370,9 +369,7 @@ ${result.call_to_action || ""}
           </div>
 
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-            <span className="text-violet-300">
-              # AI Campaign Generator
-            </span>
+            <span className="text-violet-300"># AI Campaign Generator</span>
           </h1>
 
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
@@ -390,7 +387,6 @@ ${result.call_to_action || ""}
         </button>
       </div>
 
-      {/* QUICK FEATURE STRIP */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {[
           {
@@ -424,7 +420,6 @@ ${result.call_to_action || ""}
         ))}
       </div>
 
-      {/* MAIN WORKSPACE */}
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_290px]">
         <form
           onSubmit={handleGenerate}
@@ -444,7 +439,6 @@ ${result.call_to_action || ""}
           </div>
 
           <div className="space-y-7 p-5 sm:p-7">
-            {/* BASIC DETAILS */}
             <section>
               <SectionHeading
                 number="01"
@@ -495,7 +489,6 @@ ${result.call_to_action || ""}
 
             <div className="h-px bg-white/[0.07]" />
 
-            {/* PLATFORM */}
             <section>
               <SectionHeading
                 number="02"
@@ -534,7 +527,6 @@ ${result.call_to_action || ""}
 
             <div className="h-px bg-white/[0.07]" />
 
-            {/* GOAL */}
             <section>
               <SectionHeading
                 number="03"
@@ -569,7 +561,6 @@ ${result.call_to_action || ""}
 
             <div className="h-px bg-white/[0.07]" />
 
-            {/* CREATIVE DIRECTION */}
             <section>
               <SectionHeading
                 number="04"
@@ -604,7 +595,6 @@ ${result.call_to_action || ""}
               </div>
             </section>
 
-            {/* ADVANCED SETTINGS */}
             <section className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0c1120]">
               <button
                 type="button"
@@ -697,7 +687,6 @@ ${result.call_to_action || ""}
               )}
             </section>
 
-            {/* GENERATE BUTTON */}
             <div className="space-y-4">
               <button
                 type="submit"
@@ -730,7 +719,6 @@ ${result.call_to_action || ""}
           </div>
         </form>
 
-        {/* SIDE PANEL */}
         <aside className="space-y-4">
           <div className="rounded-2xl border border-white/[0.08] bg-[#111729] p-5">
             <div className="mb-4 flex items-center gap-2">
@@ -795,7 +783,6 @@ ${result.call_to_action || ""}
         </aside>
       </div>
 
-      {/* GENERATED CAMPAIGN */}
       {result && (
         <section className="space-y-5">
           <div className="flex flex-col justify-between gap-4 rounded-2xl border border-emerald-400/15 bg-[#111729] p-5 sm:flex-row sm:items-center sm:p-6">
