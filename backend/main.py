@@ -96,7 +96,6 @@ def create_tables():
         )
     """)
 
-    # SALES PITCHES TABLE
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS sales_pitches (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -678,6 +677,35 @@ def get_sales_pitches():
 
         pitches = [dict(row) for row in cursor.fetchall()]
         return pitches
+
+    finally:
+        connection.close()
+
+
+@app.delete("/api/sales-pitches/{pitch_id}")
+def delete_sales_pitch(pitch_id: int):
+    connection = get_db()
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute(
+            "DELETE FROM sales_pitches WHERE id = ?",
+            (pitch_id,)
+        )
+
+        deleted = cursor.rowcount
+        connection.commit()
+
+        if deleted == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="Sales pitch not found."
+            )
+
+        return {
+            "success": True,
+            "message": "Sales pitch deleted successfully."
+        }
 
     finally:
         connection.close()
