@@ -17,6 +17,7 @@ import LeadScoring from "./pages/LeadScoring";
 import CustomerSegments from "./pages/CustomerSegments";
 import CampaignComparison from "./pages/CampaignComparison";
 import StrategyAssistant from "./pages/StrategyAssistant";
+import ROICalculator from "./pages/ROICalculator";
 
 function Layout() {
   return (
@@ -45,10 +46,7 @@ function Layout() {
             element={<MarketingCalendar />}
           />
 
-          <Route
-            path="/lead-scoring"
-            element={<LeadScoring />}
-          />
+          <Route path="/lead-scoring" element={<LeadScoring />} />
 
           <Route
             path="/customer-segments"
@@ -60,10 +58,9 @@ function Layout() {
             element={<CampaignComparison />}
           />
 
-          <Route
-            path="/ai-strategy"
-            element={<StrategyAssistant />}
-          />
+          <Route path="/ai-strategy" element={<StrategyAssistant />} />
+
+          <Route path="/roi-calculator" element={<ROICalculator />} />
         </Routes>
       </div>
     </div>

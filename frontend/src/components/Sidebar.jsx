@@ -17,7 +17,8 @@ import {
   Target,
   FileBarChart,
   ChevronRight,
-  CircleHelp
+  CircleHelp,
+  Calculator,
 } from "lucide-react";
 
 import { NavLink } from "react-router-dom";
@@ -54,6 +55,7 @@ function Sidebar() {
       title: "PERFORMANCE",
       items: [
         { name: "Analytics", path: "/analytics", icon: ChartNoAxesCombined },
+        { name: "ROI Calculator", path: "/roi-calculator", icon: Calculator },
         { name: "Reports & Exports", path: "/reports", icon: FileBarChart },
         { name: "History", path: "/history", icon: History },
       ],
@@ -62,13 +64,10 @@ function Sidebar() {
 
   return (
     <aside className="w-64 min-h-screen shrink-0 bg-[#0D1020] border-r border-white/[0.07] text-white flex flex-col px-4 py-6">
-
-      {/* Brand */}
       <div className="flex items-center gap-3 px-2 mb-9">
         <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-700 flex items-center justify-center shadow-lg shadow-violet-900/30">
           <Sparkles size={23} />
         </div>
-
         <div>
           <h1 className="text-xl font-bold tracking-wide">MarketAI</h1>
           <p className="text-[10px] text-slate-500 tracking-[2px] uppercase">
@@ -77,7 +76,6 @@ function Sidebar() {
         </div>
       </div>
 
-      {/* Workspace label */}
       <div className="px-3 mb-5">
         <div className="flex items-center justify-between">
           <span className="text-[10px] font-semibold tracking-[2px] text-slate-500">
@@ -87,7 +85,6 @@ function Sidebar() {
         </div>
       </div>
 
-      {/* Navigation */}
       <nav className="flex-1 space-y-7 overflow-y-auto pr-1">
         {sections.map((section) => (
           <div key={section.title}>
@@ -141,7 +138,6 @@ function Sidebar() {
         ))}
       </nav>
 
-      {/* Bottom section */}
       <div className="mt-6 pt-5 border-t border-white/[0.07] space-y-2">
         <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/[0.05] transition">
           <Settings size={17} />
