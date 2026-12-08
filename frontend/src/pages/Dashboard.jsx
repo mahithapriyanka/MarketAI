@@ -63,6 +63,7 @@ function Dashboard() {
   const [leads, setLeads] = useState([]);
   const [history, setHistory] = useState([]);
   const [salesPitches, setSalesPitches] = useState([]);
+  const [campaignRecords, setCampaignRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -76,15 +77,21 @@ function Dashboard() {
     setError("");
 
     try {
-      const [leadsResponse, analyticsResponse, pitchesResponse] =
-        await Promise.all([
-          fetch(`${API_URL}/api/leads`),
-          fetch(`${API_URL}/api/analytics`),
-          fetch(`${API_URL}/api/sales-pitches`).catch(() => null),
-        ]);
+      const [
+        leadsResponse,
+        analyticsResponse,
+        pitchesResponse,
+        campaignsResponse,
+      ] = await Promise.all([
+        fetch(`${API_URL}/api/leads`),
+        fetch(`${API_URL}/api/analytics`),
+        fetch(`${API_URL}/api/sales-pitches`).catch(() => null),
+        fetch(`${API_URL}/api/campaigns`).catch(() => null),
+      ]);
 
       let leadData = [];
       let pitchData = [];
+      let campaignData = [];
       let conversion = 0;
       let backendAvailable = false;
 
@@ -117,6 +124,16 @@ function Dashboard() {
         backendAvailable = true;
       }
 
+      if (campaignsResponse?.ok) {
+        const data = await campaignsResponse.json();
+
+        campaignData = Array.isArray(data)
+          ? data
+          : data.campaigns || [];
+
+        backendAvailable = true;
+      }
+
       let savedHistory = [];
 
       try {
@@ -134,43 +151,25 @@ function Dashboard() {
       setLeads(leadData);
       setHistory(savedHistory);
       setSalesPitches(pitchData);
+      setCampaignRecords(campaignData);
 
       setStats({
-        campaigns: savedHistory.filter(
-          (item) => item.type === "Campaign"
-        ).length,
+        campaigns: campaignData.length,
         leads: leadData.length,
         pitches: pitchData.length,
         conversion,
       });
 
-      if (!pitchesResponse?.ok) {
+      if (!pitchesResponse?.ok || !campaignsResponse?.ok) {
         setError(
-          "Sales pitch data could not be loaded. Please refresh in a moment."
+          "Some generated content could not be loaded. Please refresh in a moment."
         );
       } else if (!backendAvailable) {
         setError("Live business data is unavailable. Please try again.");
       }
     } catch (err) {
       console.error("Dashboard loading error:", err);
-
       setError("Backend connection unavailable. Please refresh in a moment.");
-
-      let savedHistory = [];
-
-      try {
-        savedHistory = JSON.parse(
-          localStorage.getItem("marketai_history") || "[]"
-        );
-
-        if (!Array.isArray(savedHistory)) {
-          savedHistory = [];
-        }
-      } catch {
-        savedHistory = [];
-      }
-
-      setHistory(savedHistory);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -180,11 +179,6 @@ function Dashboard() {
   useEffect(() => {
     loadDashboard();
   }, [loadDashboard]);
-
-  const filteredHistory = useMemo(
-    () => history.filter((item) => isWithinRange(item, range)),
-    [history, range]
-  );
 
   const filteredLeads = useMemo(
     () => leads.filter((item) => isWithinRange(item, range)),
@@ -196,13 +190,24 @@ function Dashboard() {
     [salesPitches, range]
   );
 
-  const campaigns = filteredHistory.filter(
-    (item) => item.type === "Campaign"
-  ).length;
+  const filteredCampaignRecords = useMemo(
+    () => campaignRecords.filter((item) => isWithinRange(item, range)),
+    [campaignRecords, range]
+  );
 
+  const campaigns = filteredCampaignRecords.length;
   const pitches = filteredSalesPitches.length;
-
   const totalContent = campaigns + pitches;
+
+  const campaignActivities = filteredCampaignRecords.map((item) => ({
+    id: `campaign-${item.id}`,
+    title:
+      item.campaign_title ||
+      item.product ||
+      "Generated Campaign",
+    type: "Campaign",
+    created_at: item.created_at || item.createdAt,
+  }));
 
   const pitchActivities = filteredSalesPitches.map((item) => ({
     id: `sales-pitch-${item.id}`,
@@ -211,7 +216,24 @@ function Dashboard() {
     created_at: item.created_at || item.createdAt,
   }));
 
-  const recentActivities = [...filteredHistory, ...pitchActivities]
+  // Database records are used for campaigns and pitches.
+  // Keep only other local history activities to avoid duplicate entries.
+  const otherHistory = filteredHistorySafe();
+
+  function filteredHistorySafe() {
+    return history.filter(
+      (item) =>
+        item.type !== "Campaign" &&
+        item.type !== "Sales Pitch" &&
+        isWithinRange(item, range)
+    );
+  }
+
+  const recentActivities = [
+    ...otherHistory,
+    ...campaignActivities,
+    ...pitchActivities,
+  ]
     .filter((item) =>
       String(item.title || item.type || "Generated Content")
         .toLowerCase()
@@ -357,7 +379,6 @@ function Dashboard() {
     <main className="min-h-screen bg-[#080d19] px-4 py-6 text-slate-100 sm:px-6 lg:px-8 lg:py-8">
       <div className="mx-auto max-w-[1600px] space-y-7">
 
-        {/* HEADER */}
         <header className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
           <div>
             <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.22em] text-violet-300">
@@ -412,16 +433,11 @@ function Dashboard() {
           </div>
         </header>
 
-        {/* PREMIUM AI HERO */}
         <section className="relative isolate overflow-hidden rounded-[28px] border border-violet-400/20 bg-[#0d1028] p-7 shadow-2xl shadow-violet-950/30 sm:p-10 lg:p-12">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_15%_20%,rgba(124,58,237,0.38),transparent_45%),radial-gradient(ellipse_at_85%_80%,rgba(6,182,212,0.25),transparent_45%),linear-gradient(120deg,#17113b,#10172f,#091d32)]" />
-
           <div className="pointer-events-none absolute inset-0 opacity-[0.13] [background-image:linear-gradient(rgba(255,255,255,0.16)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.16)_1px,transparent_1px)] [background-size:38px_38px]" />
-
           <div className="pointer-events-none absolute -right-20 -top-28 h-80 w-80 rounded-full border-[55px] border-violet-300/10 shadow-[0_0_100px_rgba(139,92,246,0.22)]" />
-
           <div className="pointer-events-none absolute -right-10 top-10 h-56 w-56 rounded-full bg-violet-500/20 blur-[85px]" />
-
           <div className="pointer-events-none absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-cyan-400/15 blur-[90px]" />
 
           <div className="relative z-10 max-w-3xl">
@@ -435,9 +451,7 @@ function Dashboard() {
               <span className="block bg-gradient-to-r from-violet-300 via-fuchsia-200 to-cyan-300 bg-clip-text text-transparent">
                 Market Better.
               </span>
-              <span className="block text-white">
-                Grow Faster.
-              </span>
+              <span className="block text-white">Grow Faster.</span>
             </h2>
 
             <p className="mt-6 max-w-2xl text-sm leading-8 text-slate-300 sm:text-base">
@@ -470,12 +484,10 @@ function Dashboard() {
                 <BrainCircuit size={16} className="text-violet-300" />
                 Generative AI
               </span>
-
               <span className="flex items-center gap-2">
                 <Target size={16} className="text-cyan-300" />
                 Smart Lead Intelligence
               </span>
-
               <span className="flex items-center gap-2">
                 <TrendingUp size={16} className="text-emerald-300" />
                 Growth Insights
@@ -483,32 +495,20 @@ function Dashboard() {
             </div>
           </div>
 
-          {/* DECORATIVE AI VISUAL */}
           <div className="pointer-events-none absolute right-12 top-1/2 hidden -translate-y-1/2 lg:block">
             <div className="relative flex h-64 w-64 items-center justify-center rounded-full border border-violet-300/20 bg-white/[0.025] shadow-[0_0_90px_rgba(139,92,246,0.15)] backdrop-blur-sm">
               <div className="absolute inset-5 rounded-full border border-cyan-300/20" />
               <div className="absolute inset-10 rounded-full border border-violet-300/20" />
-
               <div className="flex h-28 w-28 items-center justify-center rounded-3xl border border-violet-200/30 bg-gradient-to-br from-violet-500/30 to-cyan-400/20 text-violet-100 shadow-[0_0_55px_rgba(139,92,246,0.35)]">
                 <BrainCircuit size={58} strokeWidth={1.2} />
               </div>
-
-              <Sparkles
-                className="absolute right-7 top-10 text-cyan-200"
-                size={23}
-              />
-
-              <Zap
-                className="absolute bottom-9 left-8 text-violet-200"
-                size={22}
-              />
-
+              <Sparkles className="absolute right-7 top-10 text-cyan-200" size={23} />
+              <Zap className="absolute bottom-9 left-8 text-violet-200" size={22} />
               <div className="absolute -right-2 bottom-16 h-3 w-3 rounded-full bg-cyan-300 shadow-[0_0_20px_#67e8f9]" />
             </div>
           </div>
         </section>
 
-        {/* ERROR MESSAGE */}
         {error && (
           <div className="flex items-start gap-3 rounded-xl border border-amber-400/20 bg-amber-400/10 px-4 py-3 text-sm text-amber-200">
             <Activity size={17} className="mt-0.5 shrink-0" />
@@ -516,18 +516,14 @@ function Dashboard() {
           </div>
         )}
 
-        {/* KPI CARDS */}
         <section>
           <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
             <div>
-              <h2 className="text-lg font-bold text-white">
-                Business Performance
-              </h2>
+              <h2 className="text-lg font-bold text-white">Business Performance</h2>
               <p className="mt-1 text-sm text-slate-500">
                 Your workspace metrics and activity.
               </p>
             </div>
-
             <span className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
               Live workspace data
             </span>
@@ -536,36 +532,25 @@ function Dashboard() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
             {cards.map((card) => {
               const Icon = card.icon;
-
               return (
                 <article
                   key={card.label}
                   className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111a2b] p-5 transition duration-300 hover:-translate-y-1 hover:border-violet-300/30 hover:bg-[#151f33]"
                 >
                   <div className="absolute -right-8 -top-8 h-28 w-28 rounded-full bg-violet-500/[0.04] blur-2xl transition group-hover:bg-violet-500/10" />
-
                   <div className="relative flex items-center justify-between">
-                    <span className="text-sm font-medium text-slate-400">
-                      {card.label}
-                    </span>
-
+                    <span className="text-sm font-medium text-slate-400">{card.label}</span>
                     <div className={`rounded-xl border p-3 ${card.bg} ${card.color} ${card.border}`}>
                       <Icon size={19} />
                     </div>
                   </div>
-
                   <div className="relative mt-6">
                     <p className="text-3xl font-bold tracking-tight text-white">
                       {loading ? "—" : card.value}
                     </p>
-
-                    <p className="mt-2 text-xs text-slate-500">
-                      {card.detail}
-                    </p>
+                    <p className="mt-2 text-xs text-slate-500">{card.detail}</p>
                   </div>
-
                   <div className="mt-5 h-px bg-gradient-to-r from-violet-400/30 to-transparent" />
-
                   <p className="mt-3 text-[11px] font-medium uppercase tracking-wider text-slate-600">
                     MarketAI Intelligence
                   </p>
@@ -575,9 +560,7 @@ function Dashboard() {
           </div>
         </section>
 
-        {/* ANALYTICS */}
         <section className="grid grid-cols-1 gap-5 2xl:grid-cols-5">
-          {/* CONTENT ANALYTICS */}
           <article className="rounded-2xl border border-white/[0.08] bg-[#111a2b] p-6 2xl:col-span-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -585,23 +568,14 @@ function Dashboard() {
                   <div className="rounded-lg bg-violet-400/10 p-2 text-violet-300">
                     <BarChart3 size={19} />
                   </div>
-
-                  <h2 className="text-lg font-bold text-white">
-                    Content Analytics
-                  </h2>
+                  <h2 className="text-lg font-bold text-white">Content Analytics</h2>
                 </div>
-
                 <p className="mt-2 text-sm text-slate-500">
                   Breakdown of your generated AI content.
                 </p>
               </div>
-
               <span className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-slate-400">
-                {range === "all"
-                  ? "All time"
-                  : range === "7d"
-                  ? "Last 7 days"
-                  : "Last 30 days"}
+                {range === "all" ? "All time" : range === "7d" ? "Last 7 days" : "Last 30 days"}
               </span>
             </div>
 
@@ -616,10 +590,7 @@ function Dashboard() {
                   <span className="text-3xl font-bold text-white">
                     {loading ? "—" : totalContent}
                   </span>
-
-                  <span className="mt-1 text-xs text-slate-500">
-                    Total content
-                  </span>
+                  <span className="mt-1 text-xs text-slate-500">Total content</span>
                 </div>
               </div>
 
@@ -630,17 +601,10 @@ function Dashboard() {
                       <span className="h-2.5 w-2.5 rounded-full bg-violet-400" />
                       Campaigns
                     </span>
-
-                    <span className="font-bold text-white">
-                      {loading ? "—" : campaigns}
-                    </span>
+                    <span className="font-bold text-white">{loading ? "—" : campaigns}</span>
                   </div>
-
                   <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]">
-                    <div
-                      className="h-full rounded-full bg-violet-400 transition-all duration-700"
-                      style={{ width: `${campaignPercentage}%` }}
-                    />
+                    <div className="h-full rounded-full bg-violet-400 transition-all duration-700" style={{ width: `${campaignPercentage}%` }} />
                   </div>
                 </div>
 
@@ -650,94 +614,52 @@ function Dashboard() {
                       <span className="h-2.5 w-2.5 rounded-full bg-cyan-400" />
                       Sales Pitches
                     </span>
-
-                    <span className="font-bold text-white">
-                      {loading ? "—" : pitches}
-                    </span>
+                    <span className="font-bold text-white">{loading ? "—" : pitches}</span>
                   </div>
-
                   <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]">
-                    <div
-                      className="h-full rounded-full bg-cyan-400 transition-all duration-700"
-                      style={{ width: `${pitchPercentage}%` }}
-                    />
+                    <div className="h-full rounded-full bg-cyan-400 transition-all duration-700" style={{ width: `${pitchPercentage}%` }} />
                   </div>
                 </div>
 
                 <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
-                  <p className="text-xs text-slate-500">
-                    Total generated content
-                  </p>
-
-                  <p className="mt-1 text-2xl font-bold text-white">
-                    {loading ? "—" : totalContent}
-                  </p>
-
+                  <p className="text-xs text-slate-500">Total generated content</p>
+                  <p className="mt-1 text-2xl font-bold text-white">{loading ? "—" : totalContent}</p>
                   <p className="mt-1 text-xs text-slate-500">
-                    Campaigns and sales pitches in your history
+                    Campaigns and sales pitches in your database
                   </p>
                 </div>
               </div>
             </div>
           </article>
 
-          {/* LEAD PIPELINE */}
           <article className="rounded-2xl border border-white/[0.08] bg-[#111a2b] p-6 2xl:col-span-2">
             <div className="flex items-center gap-3">
               <div className="rounded-lg bg-cyan-400/10 p-2 text-cyan-300">
                 <Users size={19} />
               </div>
-
               <div>
-                <h2 className="text-lg font-bold text-white">
-                  Lead Pipeline
-                </h2>
-
-                <p className="text-xs text-slate-500">
-                  Current lead status breakdown
-                </p>
+                <h2 className="text-lg font-bold text-white">Lead Pipeline</h2>
+                <p className="text-xs text-slate-500">Current lead status breakdown</p>
               </div>
             </div>
 
             <div className="mt-7 space-y-5">
               {[
-                {
-                  label: "New Leads",
-                  value: newLeads,
-                  color: "bg-cyan-400",
-                },
-                {
-                  label: "Contacted",
-                  value: contactedLeads,
-                  color: "bg-violet-400",
-                },
-                {
-                  label: "Converted",
-                  value: convertedLeads,
-                  color: "bg-emerald-400",
-                },
+                { label: "New Leads", value: newLeads, color: "bg-cyan-400" },
+                { label: "Contacted", value: contactedLeads, color: "bg-violet-400" },
+                { label: "Converted", value: convertedLeads, color: "bg-emerald-400" },
               ].map((item) => {
                 const percentage = filteredLeads.length
                   ? (item.value / filteredLeads.length) * 100
                   : 0;
-
                 return (
                   <div key={item.label}>
                     <div className="mb-2 flex items-center justify-between">
-                      <span className="text-sm text-slate-400">
-                        {item.label}
-                      </span>
-
-                      <span className="text-sm font-bold text-white">
-                        {loading ? "—" : item.value}
-                      </span>
+                      <span className="text-sm text-slate-400">{item.label}</span>
+                      <span className="text-sm font-bold text-white">{loading ? "—" : item.value}</span>
                     </div>
-
                     <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]">
-                      <div
-                        className={`h-full rounded-full ${item.color} transition-all duration-700`}
-                        style={{ width: `${percentage}%` }}
-                      />
+                      <div className={`h-full rounded-full ${item.color} transition-all duration-700`} style={{ width: `${percentage}%` }} />
                     </div>
                   </div>
                 );
@@ -747,16 +669,11 @@ function Dashboard() {
             <div className="mt-7 grid grid-cols-2 gap-3 border-t border-white/[0.07] pt-5">
               <div>
                 <p className="text-xs text-slate-500">Total records</p>
-                <p className="mt-1 text-2xl font-bold text-white">
-                  {loading ? "—" : filteredLeads.length}
-                </p>
+                <p className="mt-1 text-2xl font-bold text-white">{loading ? "—" : filteredLeads.length}</p>
               </div>
-
               <div>
                 <p className="text-xs text-slate-500">Converted records</p>
-                <p className="mt-1 text-2xl font-bold text-emerald-300">
-                  {loading ? "—" : convertedLeads}
-                </p>
+                <p className="mt-1 text-2xl font-bold text-emerald-300">{loading ? "—" : convertedLeads}</p>
               </div>
             </div>
 
@@ -770,22 +687,14 @@ function Dashboard() {
           </article>
         </section>
 
-        {/* QUICK ACTIONS */}
         <section>
           <div className="mb-4">
-            <h2 className="text-lg font-bold text-white">
-              Quick Actions
-            </h2>
-
-            <p className="mt-1 text-sm text-slate-500">
-              Access your most-used workspace tools.
-            </p>
+            <h2 className="text-lg font-bold text-white">Quick Actions</h2>
+            <p className="mt-1 text-sm text-slate-500">Access your most-used workspace tools.</p>
           </div>
-
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
             {quickActions.map((action) => {
               const Icon = action.icon;
-
               return (
                 <a
                   key={action.title}
@@ -795,53 +704,28 @@ function Dashboard() {
                   <div className={`rounded-xl p-3 ${action.bg} ${action.color}`}>
                     <Icon size={21} />
                   </div>
-
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-sm font-bold text-white">
-                      {action.title}
-                    </h3>
-
-                    <p className="mt-1 text-xs text-slate-500">
-                      {action.description}
-                    </p>
+                    <h3 className="text-sm font-bold text-white">{action.title}</h3>
+                    <p className="mt-1 text-xs text-slate-500">{action.description}</p>
                   </div>
-
-                  <ArrowUpRight
-                    size={17}
-                    className="shrink-0 text-slate-600 transition group-hover:text-violet-300"
-                  />
+                  <ArrowUpRight size={17} className="shrink-0 text-slate-600 transition group-hover:text-violet-300" />
                 </a>
               );
             })}
           </div>
         </section>
 
-        {/* AI GUIDANCE AND BUSINESS SNAPSHOT */}
         <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <article className="relative overflow-hidden rounded-2xl border border-violet-300/15 bg-gradient-to-br from-[#201a42] to-[#151b30] p-6">
             <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-violet-400/[0.08] blur-3xl" />
-
             <div className="relative">
               <div className="flex items-center gap-2 text-violet-300">
                 <BrainCircuit size={19} />
-
-                <span className="text-xs font-bold uppercase tracking-[0.18em]">
-                  Workspace Guidance
-                </span>
+                <span className="text-xs font-bold uppercase tracking-[0.18em]">Workspace Guidance</span>
               </div>
-
-              <h2 className="mt-4 text-xl font-bold text-white">
-                {guidance.title}
-              </h2>
-
-              <p className="mt-3 text-sm leading-7 text-slate-300">
-                {guidance.description}
-              </p>
-
-              <a
-                href={guidance.href}
-                className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-violet-300 transition hover:text-white"
-              >
+              <h2 className="mt-4 text-xl font-bold text-white">{guidance.title}</h2>
+              <p className="mt-3 text-sm leading-7 text-slate-300">{guidance.description}</p>
+              <a href={guidance.href} className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-violet-300 transition hover:text-white">
                 {guidance.action}
                 <ArrowRight size={16} />
               </a>
@@ -853,15 +737,9 @@ function Dashboard() {
               <div className="rounded-xl bg-amber-400/10 p-3 text-amber-300">
                 <Lightbulb size={20} />
               </div>
-
               <div>
-                <h2 className="text-lg font-bold text-white">
-                  Business Snapshot
-                </h2>
-
-                <p className="text-xs text-slate-500">
-                  Based on currently available workspace data
-                </p>
+                <h2 className="text-lg font-bold text-white">Business Snapshot</h2>
+                <p className="text-xs text-slate-500">Based on currently available workspace data</p>
               </div>
             </div>
 
@@ -871,23 +749,14 @@ function Dashboard() {
                   <CircleCheck size={15} className="text-emerald-300" />
                   <span className="text-xs">Converted leads</span>
                 </div>
-
-                <p className="mt-3 text-2xl font-bold text-white">
-                  {loading ? "—" : convertedLeads}
-                </p>
+                <p className="mt-3 text-2xl font-bold text-white">{loading ? "—" : convertedLeads}</p>
               </div>
-
               <div className="rounded-xl border border-white/[0.06] bg-white/[0.025] p-4">
                 <div className="flex items-center gap-2 text-slate-400">
                   <Clock3 size={15} className="text-amber-300" />
                   <span className="text-xs">Pending leads</span>
                 </div>
-
-                <p className="mt-3 text-2xl font-bold text-white">
-                  {loading
-                    ? "—"
-                    : filteredLeads.length - convertedLeads}
-                </p>
+                <p className="mt-3 text-2xl font-bold text-white">{loading ? "—" : filteredLeads.length - convertedLeads}</p>
               </div>
             </div>
 
@@ -898,29 +767,18 @@ function Dashboard() {
           </article>
         </section>
 
-        {/* RECENT ACTIVITY */}
         <section className="rounded-2xl border border-white/[0.08] bg-[#111a2b] p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <div className="flex items-center gap-2">
                 <Activity size={19} className="text-violet-300" />
-
-                <h2 className="text-lg font-bold text-white">
-                  Recent Activity
-                </h2>
+                <h2 className="text-lg font-bold text-white">Recent Activity</h2>
               </div>
-
-              <p className="mt-1 text-sm text-slate-500">
-                Your latest generated marketing content.
-              </p>
+              <p className="mt-1 text-sm text-slate-500">Your latest generated marketing content.</p>
             </div>
 
             <div className="relative w-full sm:w-64">
-              <Search
-                size={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
-              />
-
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -934,44 +792,21 @@ function Dashboard() {
             {recentActivities.length > 0 ? (
               recentActivities.map((item, index) => {
                 const isCampaign = item.type === "Campaign";
-
                 return (
-                  <div
-                    key={item.id || index}
-                    className="flex items-center gap-4 py-4 first:pt-2 last:pb-2"
-                  >
-                    <div
-                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
-                        isCampaign
-                          ? "bg-violet-400/10 text-violet-300"
-                          : "bg-cyan-400/10 text-cyan-300"
-                      }`}
-                    >
-                      {isCampaign ? (
-                        <Megaphone size={19} />
-                      ) : (
-                        <MessageSquare size={19} />
-                      )}
+                  <div key={item.id || index} className="flex items-center gap-4 py-4 first:pt-2 last:pb-2">
+                    <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${isCampaign ? "bg-violet-400/10 text-violet-300" : "bg-cyan-400/10 text-cyan-300"}`}>
+                      {isCampaign ? <Megaphone size={19} /> : <MessageSquare size={19} />}
                     </div>
-
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-slate-200">
                         {item.title || item.type || "Generated Content"}
                       </p>
-
-                      <p className="mt-1 text-xs text-slate-500">
-                        {item.type || "Workspace activity"}
-                      </p>
+                      <p className="mt-1 text-xs text-slate-500">{item.type || "Workspace activity"}</p>
                     </div>
-
                     <span className="hidden rounded-full border border-emerald-400/15 bg-emerald-400/[0.07] px-3 py-1 text-xs font-semibold text-emerald-300 sm:inline-flex">
                       Generated
                     </span>
-
-                    <ArrowUpRight
-                      size={17}
-                      className="shrink-0 text-slate-600"
-                    />
+                    <ArrowUpRight size={17} className="shrink-0 text-slate-600" />
                   </div>
                 );
               })
@@ -980,11 +815,9 @@ function Dashboard() {
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white/[0.04] text-slate-500">
                   <Sparkles size={22} />
                 </div>
-
                 <p className="mt-3 text-sm font-semibold text-slate-300">
                   {search ? "No matching activities" : "No activity yet"}
                 </p>
-
                 <p className="mt-1 text-xs text-slate-500">
                   Your generated campaigns and sales pitches will appear here.
                 </p>
@@ -993,10 +826,8 @@ function Dashboard() {
           </div>
         </section>
 
-        {/* FOOTER */}
         <footer className="flex flex-col items-center justify-between gap-3 border-t border-white/[0.07] pt-5 text-xs text-slate-600 sm:flex-row">
           <p>MarketAI · AI Sales & Marketing Intelligence</p>
-
           <div className="flex items-center gap-2">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             <span>Workspace dashboard</span>
