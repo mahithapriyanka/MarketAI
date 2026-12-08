@@ -229,6 +229,7 @@ Make the campaign creative, clear and practical.
       setResult(null);
       setCopied("");
 
+      // STEP 1: GENERATE CAMPAIGN
       const response = await fetch(`${API}/api/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -253,46 +254,53 @@ Make the campaign creative, clear and practical.
 
       setResult(generated);
 
-      try {
-        const savedHistory = JSON.parse(
-          localStorage.getItem("marketai_history") || "[]"
+      // STEP 2: PREPARE DATABASE RECORD
+      const campaignPayload = {
+        campaign_title:
+          generated.campaign_title || `${product} Campaign`,
+        product,
+        audience,
+        platform,
+        goal,
+        campaign_data: {
+          ...generated,
+          product,
+          audience,
+          platform,
+          goal,
+          tone,
+          campaign_type: campaignType,
+          format,
+          budget,
+          duration,
+          region,
+          interests,
+          offer,
+          key_message: keyMessage,
+          description,
+        },
+      };
+
+      // STEP 3: SAVE TO CENTRAL DATABASE
+      const saveResponse = await fetch(`${API}/api/campaigns`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(campaignPayload),
+      });
+
+      const saveData = await saveResponse.json();
+
+      if (!saveResponse.ok) {
+        throw new Error(
+          saveData.detail || "Campaign generated but database saving failed."
         );
-
-        const historyItem = {
-          id: Date.now(),
-          title: generated.campaign_title || `${product} Campaign`,
-          type: "Campaign",
-          date: new Date().toLocaleString(),
-          description: `
-Tagline: ${generated.tagline || ""}
-Product: ${product}
-Audience: ${audience}
-Platform: ${platform}
-Goal: ${goal}
-Campaign Type: ${campaignType}
-Duration: ${duration}
-Budget: ${budget}
-
-Content Idea:
-${generated.content_idea || ""}
-
-Caption:
-${generated.caption || ""}
-
-Call to Action:
-${generated.call_to_action || ""}
-          `.trim(),
-        };
-
-        localStorage.setItem(
-          "marketai_history",
-          JSON.stringify([historyItem, ...savedHistory])
-        );
-
-        setMessage("Campaign generated successfully and saved to History.");
-      } catch {
-        setMessage("Campaign generated successfully.");
       }
+
+      setMessage(
+        "Campaign generated and saved successfully to the shared database."
+      );
     } catch (error) {
       setMessage(error.message || "Something went wrong.");
     } finally {
@@ -713,7 +721,7 @@ ${result.call_to_action || ""}
               )}
 
               <p className="text-center text-[11px] text-slate-500">
-                Generated campaigns are automatically saved in History.
+                Generated campaigns are automatically saved in the shared database.
               </p>
             </div>
           </div>
@@ -903,7 +911,7 @@ ${result.call_to_action || ""}
               </div>
               <span className="flex items-center gap-2 text-xs text-emerald-300">
                 <Check size={14} />
-                Saved to History
+                Saved to shared database
               </span>
             </div>
           </div>
