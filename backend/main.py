@@ -22,7 +22,7 @@ from ai_service import generate_ai_content
 app = FastAPI(
     title="MarketAI Backend",
     description="AI-powered Sales and Marketing Assistant",
-    version="3.0.0"
+    version="3.1.0"
 )
 
 
@@ -96,6 +96,19 @@ def create_tables():
         )
     """)
 
+    # SALES PITCHES TABLE
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS sales_pitches (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            product TEXT NOT NULL,
+            customer TEXT NOT NULL,
+            benefits TEXT NOT NULL,
+            tone TEXT NOT NULL,
+            pitch TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
     connection.commit()
     connection.close()
 
@@ -124,6 +137,14 @@ class AIRequest(BaseModel):
 
 class LeadAnalysisRequest(BaseModel):
     question: str = "Analyze my leads and provide business recommendations."
+
+
+class SalesPitchCreate(BaseModel):
+    product: str = Field(min_length=1)
+    customer: str = Field(min_length=1)
+    benefits: str = Field(min_length=1)
+    tone: str = Field(min_length=1)
+    pitch: str = Field(min_length=1)
 
 
 class CompetitorCreate(BaseModel):
@@ -174,7 +195,7 @@ class AdminLoginRequest(BaseModel):
 # ADMIN AUTHENTICATION
 # ==================================================
 
-TOKEN_EXPIRY = 8 * 60 * 60  # 8 hours
+TOKEN_EXPIRY = 8 * 60 * 60
 
 
 def create_admin_token(username: str):
@@ -302,7 +323,7 @@ def verify_admin(admin: str = Depends(require_admin)):
 
 
 # ==================================================
-# HOME API
+# HOME AND HEALTH
 # ==================================================
 
 @app.get("/")
@@ -312,10 +333,6 @@ def home():
         "status": "Running"
     }
 
-
-# ==================================================
-# HEALTH CHECK
-# ==================================================
 
 @app.get("/health")
 def health():
@@ -609,6 +626,61 @@ def generate_content(request: AIRequest):
 
     except Exception as error:
         raise HTTPException(status_code=500, detail=str(error))
+
+
+# ==================================================
+# SALES PITCH MANAGEMENT APIs
+# ==================================================
+
+@app.post("/api/sales-pitches")
+def save_sales_pitch(request: SalesPitchCreate):
+    connection = get_db()
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute("""
+            INSERT INTO sales_pitches (
+                product, customer, benefits, tone, pitch
+            )
+            VALUES (?, ?, ?, ?, ?)
+        """, (
+            request.product.strip(),
+            request.customer.strip(),
+            request.benefits.strip(),
+            request.tone.strip(),
+            request.pitch.strip()
+        ))
+
+        connection.commit()
+        pitch_id = cursor.lastrowid
+
+        return {
+            "success": True,
+            "message": "Sales pitch saved successfully.",
+            "id": pitch_id
+        }
+
+    finally:
+        connection.close()
+
+
+@app.get("/api/sales-pitches")
+def get_sales_pitches():
+    connection = get_db()
+    connection.row_factory = sqlite3.Row
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute("""
+            SELECT * FROM sales_pitches
+            ORDER BY created_at DESC, id DESC
+        """)
+
+        pitches = [dict(row) for row in cursor.fetchall()]
+        return pitches
+
+    finally:
+        connection.close()
 
 
 # ==================================================
