@@ -7,12 +7,12 @@ import {
   Users,
   Megaphone,
   TrendingUp,
-  IndianRupee,
   FileSpreadsheet,
   Printer,
   Search,
   CheckCircle2,
   AlertCircle,
+  Info,
 } from "lucide-react";
 
 const API_URL = "https://marketai-kwq2.onrender.com";
@@ -35,9 +35,12 @@ export default function Reports() {
         fetch(`${API_URL}/api/analytics`),
       ]);
 
-      if (!leadResponse.ok) throw new Error("Unable to fetch lead data.");
+      if (!leadResponse.ok) {
+        throw new Error("Unable to fetch lead data.");
+      }
 
       const leadData = await leadResponse.json();
+
       const campaignData = campaignResponse.ok
         ? await campaignResponse.json()
         : {};
@@ -48,7 +51,6 @@ export default function Reports() {
           : leadData.leads || []
       );
 
-      // Campaign performance is shown only when actual campaign records exist.
       const campaignList = Array.isArray(campaignData)
         ? campaignData
         : campaignData.campaigns || [];
@@ -85,8 +87,7 @@ export default function Reports() {
       converted,
       contacted,
       newLeads,
-      conversionRate:
-        total > 0 ? (converted / total) * 100 : 0,
+      conversionRate: total > 0 ? (converted / total) * 100 : 0,
     };
   }, [leads]);
 
