@@ -23,6 +23,7 @@ import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
 import HelpSupport from "./pages/HelpSupport";
 import SupportMessages from "./pages/SupportMessages";
+import Login from "./pages/Login";
 
 const STORAGE_KEY = "marketai_settings";
 
@@ -107,7 +108,10 @@ function Layout() {
 export default function App() {
   return (
     <BrowserRouter>
-      <Layout />
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/*" element={<Layout />} />
+      </Routes>
     </BrowserRouter>
   );
 }
