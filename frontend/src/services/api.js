@@ -1,6 +1,7 @@
 
 const API_URL = "https://marketai-kwq2.onrender.com";
 
+// LEADS
 export async function getLeads() {
   const response = await fetch(`${API_URL}/api/leads`);
   if (!response.ok) throw new Error("Failed to fetch leads");
@@ -35,5 +36,30 @@ export async function deleteLead(id) {
   });
 
   if (!response.ok) throw new Error("Failed to delete lead");
+  return response.json();
+}
+
+// SALES PITCHES
+export async function getSalesPitches() {
+  const response = await fetch(`${API_URL}/api/sales-pitches`);
+
+  if (!response.ok) {
+    throw new Error("Failed to fetch sales pitches");
+  }
+
+  return response.json();
+}
+
+export async function saveSalesPitch(pitchData) {
+  const response = await fetch(`${API_URL}/api/sales-pitches`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(pitchData),
+  });
+
+  if (!response.ok) {
+    throw new Error("Failed to save sales pitch");
+  }
+
   return response.json();
 }

@@ -19,8 +19,6 @@ import {
   CircleCheck,
   Clock3,
   Zap,
-  Globe2,
-  Database,
   Lightbulb,
   ChevronRight,
 } from "lucide-react";
@@ -64,6 +62,7 @@ function Dashboard() {
 
   const [leads, setLeads] = useState([]);
   const [history, setHistory] = useState([]);
+  const [salesPitches, setSalesPitches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -77,12 +76,15 @@ function Dashboard() {
     setError("");
 
     try {
-      const [leadsResponse, analyticsResponse] = await Promise.all([
-        fetch(`${API_URL}/api/leads`),
-        fetch(`${API_URL}/api/analytics`),
-      ]);
+      const [leadsResponse, analyticsResponse, pitchesResponse] =
+        await Promise.all([
+          fetch(`${API_URL}/api/leads`),
+          fetch(`${API_URL}/api/analytics`),
+          fetch(`${API_URL}/api/sales-pitches`).catch(() => null),
+        ]);
 
       let leadData = [];
+      let pitchData = [];
       let conversion = 0;
       let backendAvailable = false;
 
@@ -94,12 +96,24 @@ function Dashboard() {
 
       if (analyticsResponse.ok) {
         const data = await analyticsResponse.json();
+
         conversion = Number(
           data.conversion_rate ??
           data.conversionRate ??
           data.conversion ??
           0
         );
+
+        backendAvailable = true;
+      }
+
+      if (pitchesResponse?.ok) {
+        const data = await pitchesResponse.json();
+
+        pitchData = Array.isArray(data)
+          ? data
+          : data.sales_pitches || data.pitches || [];
+
         backendAvailable = true;
       }
 
@@ -110,30 +124,36 @@ function Dashboard() {
           localStorage.getItem("marketai_history") || "[]"
         );
 
-        if (!Array.isArray(savedHistory)) savedHistory = [];
+        if (!Array.isArray(savedHistory)) {
+          savedHistory = [];
+        }
       } catch {
         savedHistory = [];
       }
 
       setLeads(leadData);
       setHistory(savedHistory);
+      setSalesPitches(pitchData);
 
       setStats({
         campaigns: savedHistory.filter(
           (item) => item.type === "Campaign"
         ).length,
         leads: leadData.length,
-        pitches: savedHistory.filter(
-          (item) => item.type === "Sales Pitch"
-        ).length,
+        pitches: pitchData.length,
         conversion,
       });
 
-      if (!backendAvailable) {
+      if (!pitchesResponse?.ok) {
+        setError(
+          "Sales pitch data could not be loaded. Please refresh in a moment."
+        );
+      } else if (!backendAvailable) {
         setError("Live business data is unavailable. Please try again.");
       }
     } catch (err) {
       console.error("Dashboard loading error:", err);
+
       setError("Backend connection unavailable. Please refresh in a moment.");
 
       let savedHistory = [];
@@ -142,21 +162,15 @@ function Dashboard() {
         savedHistory = JSON.parse(
           localStorage.getItem("marketai_history") || "[]"
         );
-        if (!Array.isArray(savedHistory)) savedHistory = [];
+
+        if (!Array.isArray(savedHistory)) {
+          savedHistory = [];
+        }
       } catch {
         savedHistory = [];
       }
 
       setHistory(savedHistory);
-      setStats((previous) => ({
-        ...previous,
-        campaigns: savedHistory.filter(
-          (item) => item.type === "Campaign"
-        ).length,
-        pitches: savedHistory.filter(
-          (item) => item.type === "Sales Pitch"
-        ).length,
-      }));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -177,23 +191,43 @@ function Dashboard() {
     [leads, range]
   );
 
+  const filteredSalesPitches = useMemo(
+    () => salesPitches.filter((item) => isWithinRange(item, range)),
+    [salesPitches, range]
+  );
+
   const campaigns = filteredHistory.filter(
     (item) => item.type === "Campaign"
   ).length;
 
-  const pitches = filteredHistory.filter(
-    (item) => item.type === "Sales Pitch"
-  ).length;
+  const pitches = filteredSalesPitches.length;
 
   const totalContent = campaigns + pitches;
 
-  const recentActivities = [...filteredHistory]
-    .reverse()
+  const pitchActivities = filteredSalesPitches.map((item) => ({
+    id: `sales-pitch-${item.id}`,
+    title: `${item.product || "Sales Pitch"} - Sales Pitch`,
+    type: "Sales Pitch",
+    created_at: item.created_at || item.createdAt,
+  }));
+
+  const recentActivities = [...filteredHistory, ...pitchActivities]
     .filter((item) =>
       String(item.title || item.type || "Generated Content")
         .toLowerCase()
         .includes(search.toLowerCase())
     )
+    .sort((a, b) => {
+      const dateA = new Date(
+        a.created_at || a.createdAt || a.timestamp || a.date || 0
+      ).getTime();
+
+      const dateB = new Date(
+        b.created_at || b.createdAt || b.timestamp || b.date || 0
+      ).getTime();
+
+      return dateB - dateA;
+    })
     .slice(0, 5);
 
   const convertedLeads = filteredLeads.filter((lead) =>
@@ -380,7 +414,6 @@ function Dashboard() {
 
         {/* PREMIUM AI HERO */}
         <section className="relative isolate overflow-hidden rounded-[28px] border border-violet-400/20 bg-[#0d1028] p-7 shadow-2xl shadow-violet-950/30 sm:p-10 lg:p-12">
-
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_15%_20%,rgba(124,58,237,0.38),transparent_45%),radial-gradient(ellipse_at_85%_80%,rgba(6,182,212,0.25),transparent_45%),linear-gradient(120deg,#17113b,#10172f,#091d32)]" />
 
           <div className="pointer-events-none absolute inset-0 opacity-[0.13] [background-image:linear-gradient(rgba(255,255,255,0.16)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.16)_1px,transparent_1px)] [background-size:38px_38px]" />
@@ -392,7 +425,6 @@ function Dashboard() {
           <div className="pointer-events-none absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-cyan-400/15 blur-[90px]" />
 
           <div className="relative z-10 max-w-3xl">
-
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-violet-300/30 bg-violet-300/10 px-4 py-2 text-[11px] font-bold tracking-[0.2em] text-violet-200">
               <Sparkles size={14} />
               THE FUTURE OF SMARTER MARKETING
@@ -454,7 +486,6 @@ function Dashboard() {
           {/* DECORATIVE AI VISUAL */}
           <div className="pointer-events-none absolute right-12 top-1/2 hidden -translate-y-1/2 lg:block">
             <div className="relative flex h-64 w-64 items-center justify-center rounded-full border border-violet-300/20 bg-white/[0.025] shadow-[0_0_90px_rgba(139,92,246,0.15)] backdrop-blur-sm">
-
               <div className="absolute inset-5 rounded-full border border-cyan-300/20" />
               <div className="absolute inset-10 rounded-full border border-violet-300/20" />
 
@@ -546,7 +577,6 @@ function Dashboard() {
 
         {/* ANALYTICS */}
         <section className="grid grid-cols-1 gap-5 2xl:grid-cols-5">
-
           {/* CONTENT ANALYTICS */}
           <article className="rounded-2xl border border-white/[0.08] bg-[#111a2b] p-6 2xl:col-span-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -788,7 +818,6 @@ function Dashboard() {
 
         {/* AI GUIDANCE AND BUSINESS SNAPSHOT */}
         <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-
           <article className="relative overflow-hidden rounded-2xl border border-violet-300/15 bg-gradient-to-br from-[#201a42] to-[#151b30] p-6">
             <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-violet-400/[0.08] blur-3xl" />
 

@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import { Sparkles } from "lucide-react";
+import { saveSalesPitch } from "../services/api";
 
 export default function SalesPitch() {
   const [product, setProduct] = useState("");
@@ -8,6 +9,7 @@ export default function SalesPitch() {
   const [benefits, setBenefits] = useState("");
   const [tone, setTone] = useState("Professional");
   const [pitch, setPitch] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const tones = [
     "Professional",
@@ -37,21 +39,39 @@ export default function SalesPitch() {
     boxSizing: "border-box",
   };
 
-  const generatePitch = () => {
+  const generatePitch = async () => {
     if (!product.trim() || !customer.trim() || !benefits.trim()) {
       alert("Please fill in all fields.");
       return;
     }
 
-    setPitch(
-      `Hello ${customer}!
+    const generatedPitch = `Hello ${customer}!
 
 Introducing ${product}, designed especially for your needs.
 
 ${benefits}
 
-Experience the difference today. Let's get started!`
-    );
+Experience the difference today. Let's get started!`;
+
+    setSaving(true);
+
+    try {
+      await saveSalesPitch({
+        product: product.trim(),
+        customer: customer.trim(),
+        benefits: benefits.trim(),
+        tone,
+        pitch: generatedPitch,
+      });
+
+      setPitch(generatedPitch);
+      alert("Sales pitch generated and saved successfully!");
+    } catch (error) {
+      console.error("Sales pitch save error:", error);
+      alert("Unable to save sales pitch. Please try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -61,9 +81,7 @@ Experience the difference today. Let's get started!`
       padding: "30px",
       color: "#1e293b",
     }}>
-
       <div style={{ maxWidth: "1100px", margin: "0 auto" }}>
-
         <h1 style={{
           color: "#0f172a",
           fontSize: "30px",
@@ -88,11 +106,8 @@ Experience the difference today. Let's get started!`
           border: "1px solid #e2e8f0",
           boxShadow: "0 4px 15px rgba(0,0,0,0.05)",
         }}>
-
           <div style={{ marginBottom: "25px" }}>
-            <label style={labelStyle}>
-              Product / Service
-            </label>
+            <label style={labelStyle}>Product / Service</label>
             <input
               style={inputStyle}
               value={product}
@@ -102,9 +117,7 @@ Experience the difference today. Let's get started!`
           </div>
 
           <div style={{ marginBottom: "25px" }}>
-            <label style={labelStyle}>
-              Target Customer
-            </label>
+            <label style={labelStyle}>Target Customer</label>
             <input
               style={inputStyle}
               value={customer}
@@ -114,9 +127,7 @@ Experience the difference today. Let's get started!`
           </div>
 
           <div style={{ marginBottom: "25px" }}>
-            <label style={labelStyle}>
-              Key Benefits
-            </label>
+            <label style={labelStyle}>Key Benefits</label>
             <textarea
               style={{
                 ...inputStyle,
@@ -130,9 +141,7 @@ Experience the difference today. Let's get started!`
           </div>
 
           <div style={{ marginBottom: "30px" }}>
-            <label style={labelStyle}>
-              Pitch Tone
-            </label>
+            <label style={labelStyle}>Pitch Tone</label>
 
             <div style={{
               display: "flex",
@@ -169,6 +178,7 @@ Experience the difference today. Let's get started!`
 
           <button
             onClick={generatePitch}
+            disabled={saving}
             style={{
               width: "100%",
               padding: "16px",
@@ -178,7 +188,8 @@ Experience the difference today. Let's get started!`
               borderRadius: "10px",
               fontSize: "16px",
               fontWeight: "700",
-              cursor: "pointer",
+              cursor: saving ? "not-allowed" : "pointer",
+              opacity: saving ? 0.7 : 1,
               display: "flex",
               justifyContent: "center",
               alignItems: "center",
@@ -186,7 +197,7 @@ Experience the difference today. Let's get started!`
             }}
           >
             <Sparkles size={19} />
-            Generate Sales Pitch
+            {saving ? "Saving Sales Pitch..." : "Generate Sales Pitch"}
           </button>
 
           {pitch && (
@@ -215,7 +226,6 @@ Experience the difference today. Let's get started!`
               </p>
             </div>
           )}
-
         </div>
       </div>
     </div>
