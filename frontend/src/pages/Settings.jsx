@@ -18,7 +18,7 @@ const defaultSettings = {
   name: "Admin",
   email: "",
   role: "Administrator",
-  theme: "Dark",
+  theme: "Default",
   emailNotifications: true,
   campaignNotifications: true,
   leadNotifications: true,
@@ -32,10 +32,6 @@ const inputClass =
 
 const selectClass =
   "w-full rounded-xl border border-white/10 bg-[#0B0D19] px-4 py-3 text-sm text-white outline-none focus:border-violet-500";
-
-function notifyThemeChange() {
-  window.dispatchEvent(new Event("marketai-theme-change"));
-}
 
 function Section({ icon: Icon, title, description, children }) {
   return (
@@ -94,54 +90,36 @@ export default function Settings() {
 
   useEffect(() => {
     try {
-      const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if (stored) {
-        setSettings({ ...defaultSettings, ...stored });
-      }
+      const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      setSettings({
+        ...defaultSettings,
+        ...stored,
+        theme: "Default",
+      });
     } catch {
       setSettings(defaultSettings);
     }
   }, []);
 
   const update = (key, value) => {
-    setSettings((prev) => {
-      const updated = { ...prev, [key]: value };
-
-      if (key === "theme") {
-        try {
-          const stored = JSON.parse(
-            localStorage.getItem(STORAGE_KEY) || "{}"
-          );
-          localStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify({ ...stored, theme: value })
-          );
-          notifyThemeChange();
-        } catch {
-          localStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify({ ...updated })
-          );
-          notifyThemeChange();
-        }
-      }
-
-      return updated;
-    });
-
+    setSettings((prev) => ({
+      ...prev,
+      [key]: value,
+      theme: "Default",
+    }));
     setSaved(false);
   };
 
   const saveSettings = () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-    notifyThemeChange();
+    const updated = { ...settings, theme: "Default" };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    setSettings(updated);
     setSaved(true);
   };
 
   const resetSettings = () => {
     setSettings(defaultSettings);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultSettings));
-    notifyThemeChange();
     setSaved(true);
   };
 
@@ -198,22 +176,16 @@ export default function Settings() {
           <Section
             icon={Palette}
             title="Appearance"
-            description="Choose your preferred workspace appearance."
+            description="Your workspace uses the default appearance."
           >
             <Field label="Workspace Theme">
-              <select
-                className={selectClass}
-                value={settings.theme}
-                onChange={(e) => update("theme", e.target.value)}
-              >
-                <option>Dark</option>
-                <option>Light</option>
-                <option>System Default</option>
+              <select className={selectClass} value="Default" disabled>
+                <option value="Default">Default</option>
               </select>
             </Field>
 
             <p className="mt-3 text-xs text-slate-500">
-              Your theme preference is applied and saved automatically.
+              Default theme is applied across your workspace.
             </p>
           </Section>
 
@@ -228,21 +200,18 @@ export default function Settings() {
               value={settings.emailNotifications}
               onChange={(v) => update("emailNotifications", v)}
             />
-
             <Toggle
               label="Campaign Updates"
               description="Stay informed about campaign activity."
               value={settings.campaignNotifications}
               onChange={(v) => update("campaignNotifications", v)}
             />
-
             <Toggle
               label="Lead Updates"
               description="Keep lead-related notifications enabled."
               value={settings.leadNotifications}
               onChange={(v) => update("leadNotifications", v)}
             />
-
             <p className="mt-3 text-xs text-slate-500">
               These preferences are stored locally. They do not send emails or
               push notifications yet.
@@ -262,9 +231,7 @@ export default function Settings() {
                   onChange={(e) => update("defaultPlatform", e.target.value)}
                 >
                   {["Instagram", "YouTube", "LinkedIn", "Facebook", "Email", "Website"].map(
-                    (item) => (
-                      <option key={item}>{item}</option>
-                    )
+                    (item) => <option key={item}>{item}</option>
                   )}
                 </select>
               </Field>
@@ -276,9 +243,7 @@ export default function Settings() {
                   onChange={(e) => update("defaultTone", e.target.value)}
                 >
                   {["Professional", "Friendly", "Creative", "Persuasive", "Casual"].map(
-                    (item) => (
-                      <option key={item}>{item}</option>
-                    )
+                    (item) => <option key={item}>{item}</option>
                   )}
                 </select>
               </Field>
@@ -290,9 +255,7 @@ export default function Settings() {
                   onChange={(e) => update("defaultGoal", e.target.value)}
                 >
                   {["Brand Awareness", "Lead Generation", "Sales", "Engagement", "Website Traffic"].map(
-                    (item) => (
-                      <option key={item}>{item}</option>
-                    )
+                    (item) => <option key={item}>{item}</option>
                   )}
                 </select>
               </Field>
