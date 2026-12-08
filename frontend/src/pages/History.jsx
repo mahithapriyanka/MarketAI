@@ -12,6 +12,27 @@ import {
 
 const API_URL = "https://marketai-kwq2.onrender.com";
 
+function formatDate(value) {
+  if (!value) return "Date unavailable";
+
+  let dateValue = value;
+
+  // SQLite timestamps are stored without a timezone.
+  if (
+    typeof dateValue === "string" &&
+    !dateValue.endsWith("Z") &&
+    !/[+-]\d{2}:\d{2}$/.test(dateValue)
+  ) {
+    dateValue = dateValue.replace(" ", "T") + "Z";
+  }
+
+  const date = new Date(dateValue);
+
+  return Number.isNaN(date.getTime())
+    ? "Date unavailable"
+    : date.toLocaleString();
+}
+
 export default function History() {
   const [history, setHistory] = useState([]);
   const [search, setSearch] = useState("");
@@ -25,32 +46,74 @@ export default function History() {
     setError("");
 
     try {
-      let savedHistory = [];
+      const [campaignResponse, pitchResponse] =
+        await Promise.all([
+          fetch(`${API_URL}/api/campaigns`),
+          fetch(`${API_URL}/api/sales-pitches`),
+        ]);
 
-      try {
-        savedHistory = JSON.parse(
-          localStorage.getItem("marketai_history") || "[]"
-        );
-
-        if (!Array.isArray(savedHistory)) savedHistory = [];
-      } catch {
-        savedHistory = [];
+      if (!campaignResponse.ok) {
+        throw new Error("Unable to fetch campaigns from database.");
       }
 
-      const response = await fetch(`${API_URL}/api/sales-pitches`);
-
-      if (!response.ok) {
-        throw new Error("Unable to fetch sales pitch history.");
+      if (!pitchResponse.ok) {
+        throw new Error("Unable to fetch sales pitches from database.");
       }
 
-      const data = await response.json();
+      const [campaignData, pitchData] = await Promise.all([
+        campaignResponse.json(),
+        pitchResponse.json(),
+      ]);
 
-      const salesPitches = Array.isArray(data)
-        ? data
-        : data.sales_pitches || data.pitches || [];
+      const campaigns = Array.isArray(campaignData)
+        ? campaignData
+        : campaignData.campaigns || [];
 
-      const formattedPitches = salesPitches.map((pitch) => ({
-        id: `database-pitch-${pitch.id}`,
+      const pitches = Array.isArray(pitchData)
+        ? pitchData
+        : pitchData.sales_pitches || pitchData.pitches || [];
+
+      const formattedCampaigns = campaigns.map((campaign) => {
+        const details =
+          typeof campaign.campaign_data === "string"
+            ? JSON.parse(campaign.campaign_data || "{}")
+            : campaign.campaign_data || {};
+
+        const description = [
+          `Product: ${campaign.product || details.product || "N/A"}`,
+          `Audience: ${campaign.audience || details.audience || "N/A"}`,
+          `Platform: ${campaign.platform || details.platform || "N/A"}`,
+          `Goal: ${campaign.goal || details.goal || "N/A"}`,
+          `Tone: ${details.tone || "N/A"}`,
+          `Campaign Type: ${details.campaign_type || "N/A"}`,
+          "",
+          "TAGLINE",
+          details.tagline || "",
+          "",
+          "CONTENT IDEA",
+          details.content_idea || "",
+          "",
+          "CAPTION",
+          details.caption || "",
+          "",
+          "CALL TO ACTION",
+          details.call_to_action || "",
+        ].join("\n");
+
+        return {
+          id: `campaign-${campaign.id}`,
+          databaseId: campaign.id,
+          source: "database",
+          type: "Campaign",
+          title: campaign.campaign_title || "Marketing Campaign",
+          description,
+          date: formatDate(campaign.created_at),
+          created_at: campaign.created_at,
+        };
+      });
+
+      const formattedPitches = pitches.map((pitch) => ({
+        id: `pitch-${pitch.id}`,
         databaseId: pitch.id,
         source: "database",
         type: "Sales Pitch",
@@ -60,58 +123,36 @@ export default function History() {
           `Benefits: ${pitch.benefits || "N/A"}`,
           `Tone: ${pitch.tone || "N/A"}`,
           "",
-          "Generated Pitch:",
+          "GENERATED SALES PITCH",
           pitch.pitch || "",
         ].join("\n"),
-        date: pitch.created_at
-          ? new Date(
-              pitch.created_at.replace(" ", "T") + "Z"
-            ).toLocaleString()
-          : "Date unavailable",
+        date: formatDate(pitch.created_at),
         created_at: pitch.created_at,
       }));
 
       const combinedHistory = [
-        ...savedHistory.map((item) => ({
-          ...item,
-          source: "local",
-        })),
+        ...formattedCampaigns,
         ...formattedPitches,
       ];
 
       combinedHistory.sort((a, b) => {
         const dateA = new Date(
-          a.created_at || a.timestamp || a.date || 0
+          a.created_at?.replace(" ", "T") + "Z"
         ).getTime();
 
         const dateB = new Date(
-          b.created_at || b.timestamp || b.date || 0
+          b.created_at?.replace(" ", "T") + "Z"
         ).getTime();
 
-        return dateB - dateA;
+        return (dateB || 0) - (dateA || 0);
       });
 
       setHistory(combinedHistory);
     } catch (err) {
       console.error("History loading error:", err);
-      setError("Unable to load database sales pitches. Please refresh.");
-
-      try {
-        const savedHistory = JSON.parse(
-          localStorage.getItem("marketai_history") || "[]"
-        );
-
-        setHistory(
-          Array.isArray(savedHistory)
-            ? savedHistory.map((item) => ({
-                ...item,
-                source: "local",
-              }))
-            : []
-        );
-      } catch {
-        setHistory([]);
-      }
+      setError(
+        err.message || "Unable to load history. Please refresh."
+      );
     } finally {
       setLoading(false);
     }
@@ -136,32 +177,20 @@ export default function History() {
     setError("");
 
     try {
-      if (item.source === "database") {
-        const response = await fetch(
-          `${API_URL}/api/sales-pitches/${item.databaseId}`,
-          {
-            method: "DELETE",
-          }
-        );
+      const endpoint =
+        item.type === "Campaign"
+          ? `/api/campaigns/${item.databaseId}`
+          : `/api/sales-pitches/${item.databaseId}`;
 
-        if (!response.ok) {
-          const result = await response.json().catch(() => ({}));
-          throw new Error(
-            result.detail || "Failed to delete sales pitch."
-          );
-        }
-      } else {
-        const updatedHistory = history.filter(
-          (entry) => entry.id !== id
-        );
+      const response = await fetch(`${API_URL}${endpoint}`, {
+        method: "DELETE",
+      });
 
-        const localItems = updatedHistory
-          .filter((entry) => entry.source !== "database")
-          .map(({ source, ...entry }) => entry);
+      const data = await response.json().catch(() => ({}));
 
-        localStorage.setItem(
-          "marketai_history",
-          JSON.stringify(localItems)
+      if (!response.ok) {
+        throw new Error(
+          data.detail || `Failed to delete ${item.type}.`
         );
       }
 
@@ -176,24 +205,12 @@ export default function History() {
     }
   };
 
-  const clearHistory = () => {
-    const confirmed = window.confirm(
-      "Clear all locally saved campaign history? Database sales pitches will remain saved."
-    );
-
-    if (!confirmed) return;
-
-    localStorage.removeItem("marketai_history");
-
-    setHistory((previous) =>
-      previous.filter((item) => item.source === "database")
-    );
-  };
-
   const filteredHistory = history.filter((item) => {
+    const searchText = search.toLowerCase();
+
     const matchesSearch =
-      item.title?.toLowerCase().includes(search.toLowerCase()) ||
-      item.description?.toLowerCase().includes(search.toLowerCase());
+      item.title?.toLowerCase().includes(searchText) ||
+      item.description?.toLowerCase().includes(searchText);
 
     const matchesFilter =
       filter === "All" || item.type === filter;
@@ -209,7 +226,8 @@ export default function History() {
             History
           </h1>
           <p className="text-slate-500 mt-1">
-            View your previously generated marketing content.
+            View your previously generated marketing campaigns
+            and sales pitches.
           </p>
         </div>
 
@@ -264,20 +282,9 @@ export default function History() {
             Recent Activities
           </h2>
 
-          <div className="flex items-center gap-3">
-            <span className="text-sm text-slate-500">
-              {filteredHistory.length} items
-            </span>
-
-            {history.some((item) => item.source !== "database") && (
-              <button
-                onClick={clearHistory}
-                className="text-sm text-red-500 hover:text-red-700"
-              >
-                Clear All
-              </button>
-            )}
-          </div>
+          <span className="text-sm text-slate-500">
+            {filteredHistory.length} items
+          </span>
         </div>
 
         {loading ? (
@@ -302,7 +309,10 @@ export default function History() {
                   className="flex items-start gap-4 p-4 rounded-xl border border-slate-100 hover:bg-slate-50"
                 >
                   <div className="p-3 bg-blue-50 rounded-xl">
-                    <Icon size={22} className="text-blue-600" />
+                    <Icon
+                      size={22}
+                      className="text-blue-600"
+                    />
                   </div>
 
                   <div className="flex-1 min-w-0">
@@ -326,11 +336,9 @@ export default function History() {
                         {item.type}
                       </span>
 
-                      {item.source === "database" && (
-                        <span className="inline-block text-xs bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full">
-                          Database Saved
-                        </span>
-                      )}
+                      <span className="inline-block text-xs bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full">
+                        Database Saved
+                      </span>
                     </div>
                   </div>
 
@@ -341,7 +349,10 @@ export default function History() {
                     title="Delete"
                   >
                     {deletingId === item.id ? (
-                      <RefreshCw size={18} className="animate-spin" />
+                      <RefreshCw
+                        size={18}
+                        className="animate-spin"
+                      />
                     ) : (
                       <Trash2 size={18} />
                     )}
@@ -365,7 +376,8 @@ export default function History() {
       </div>
 
       <p className="text-xs text-slate-400">
-        Campaigns are loaded from browser storage. Sales pitches are loaded from the MarketAI database.
+        Campaigns and sales pitches are loaded directly from
+        the MarketAI backend database.
       </p>
     </div>
   );

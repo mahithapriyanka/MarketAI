@@ -254,7 +254,42 @@ Make the campaign creative, clear and practical.
 
       setResult(generated);
 
-      // STEP 2: PREPARE DATABASE RECORD
+      // STEP 2: SAVE CAMPAIGN TO HISTORY
+
+const savedCampaign = {
+  id: Date.now(),
+  type: "Campaign",
+  title: generated.campaign_title || `${product} Campaign`,
+  date: new Date().toISOString(),
+  description: JSON.stringify({
+    ...generated,
+    product,
+    audience,
+    platform,
+    goal,
+    tone,
+    campaignType,
+    format,
+    budget,
+    duration,
+    region,
+    interests,
+    offer,
+    keyMessage,
+    description,
+  }),
+};
+
+const existingHistory = JSON.parse(
+  localStorage.getItem("marketai_history") || "[]"
+);
+
+localStorage.setItem(
+  "marketai_history",
+  JSON.stringify([savedCampaign, ...existingHistory])
+);
+
+setMessage("Campaign generated and saved successfully to History!");
       const campaignPayload = {
         campaign_title:
           generated.campaign_title || `${product} Campaign`,
@@ -911,7 +946,7 @@ ${result.call_to_action || ""}
               </div>
               <span className="flex items-center gap-2 text-xs text-emerald-300">
                 <Check size={14} />
-                Saved to shared database
+                Saved to History
               </span>
             </div>
           </div>
