@@ -22,7 +22,7 @@ from ai_service import generate_ai_content
 app = FastAPI(
     title="MarketAI Backend",
     description="AI-powered Sales and Marketing Assistant",
-    version="3.2.0"
+    version="3.3.0"
 )
 
 
@@ -108,7 +108,6 @@ def create_tables():
         )
     """)
 
-    # NEW: CAMPAIGNS TABLE
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS campaigns (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -118,6 +117,21 @@ def create_tables():
             platform TEXT DEFAULT '',
             goal TEXT DEFAULT '',
             campaign_data TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    # MARKETING CALENDAR TABLE
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS marketing_calendar (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            platform TEXT NOT NULL,
+            date TEXT NOT NULL,
+            time TEXT NOT NULL,
+            type TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'Planned',
+            description TEXT DEFAULT '',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
@@ -160,7 +174,6 @@ class SalesPitchCreate(BaseModel):
     pitch: str = Field(min_length=1)
 
 
-# NEW: CAMPAIGN MODEL
 class CampaignCreate(BaseModel):
     campaign_title: str = Field(min_length=1)
     product: str = ""
@@ -168,6 +181,26 @@ class CampaignCreate(BaseModel):
     platform: str = ""
     goal: str = ""
     campaign_data: dict
+
+
+class MarketingCalendarCreate(BaseModel):
+    title: str = Field(min_length=1)
+    platform: str
+    date: str
+    time: str
+    type: str
+    status: str = "Planned"
+    description: str = ""
+
+
+class MarketingCalendarUpdate(BaseModel):
+    title: str = Field(min_length=1)
+    platform: str
+    date: str
+    time: str
+    type: str
+    status: str = "Planned"
+    description: str = ""
 
 
 class CompetitorCreate(BaseModel):
@@ -748,6 +781,154 @@ def delete_campaign(campaign_id: int):
         return {
             "success": True,
             "message": "Campaign deleted successfully."
+        }
+
+    finally:
+        connection.close()
+
+
+# ==================================================
+# MARKETING CALENDAR APIs
+# ==================================================
+
+@app.get("/api/marketing-calendar")
+def get_marketing_calendar():
+    connection = get_db()
+    connection.row_factory = sqlite3.Row
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute("""
+            SELECT * FROM marketing_calendar
+            ORDER BY date ASC, time ASC, id DESC
+        """)
+
+        events = [dict(row) for row in cursor.fetchall()]
+        return events
+
+    finally:
+        connection.close()
+
+
+@app.post("/api/marketing-calendar")
+def create_marketing_calendar_event(
+    request: MarketingCalendarCreate
+):
+    if request.status not in ["Planned", "In Progress", "Completed"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid calendar event status."
+        )
+
+    connection = get_db()
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute("""
+            INSERT INTO marketing_calendar (
+                title, platform, date, time, type, status, description
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (
+            request.title.strip(),
+            request.platform.strip(),
+            request.date,
+            request.time,
+            request.type.strip(),
+            request.status,
+            request.description.strip()
+        ))
+
+        connection.commit()
+        event_id = cursor.lastrowid
+
+        return {
+            "success": True,
+            "message": "Calendar event created successfully.",
+            "id": event_id
+        }
+
+    finally:
+        connection.close()
+
+
+@app.put("/api/marketing-calendar/{event_id}")
+def update_marketing_calendar_event(
+    event_id: int,
+    request: MarketingCalendarUpdate
+):
+    if request.status not in ["Planned", "In Progress", "Completed"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid calendar event status."
+        )
+
+    connection = get_db()
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute("""
+            UPDATE marketing_calendar
+            SET title = ?,
+                platform = ?,
+                date = ?,
+                time = ?,
+                type = ?,
+                status = ?,
+                description = ?
+            WHERE id = ?
+        """, (
+            request.title.strip(),
+            request.platform.strip(),
+            request.date,
+            request.time,
+            request.type.strip(),
+            request.status,
+            request.description.strip(),
+            event_id
+        ))
+
+        updated = cursor.rowcount
+        connection.commit()
+
+        if updated == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="Calendar event not found."
+            )
+
+        return {
+            "success": True,
+            "message": "Calendar event updated successfully."
+        }
+
+    finally:
+        connection.close()
+
+
+@app.delete("/api/marketing-calendar/{event_id}")
+def delete_marketing_calendar_event(event_id: int):
+    connection = get_db()
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute(
+            "DELETE FROM marketing_calendar WHERE id = ?",
+            (event_id,)
+        )
+
+        deleted = cursor.rowcount
+        connection.commit()
+
+        if deleted == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="Calendar event not found."
+            )
+
+        return {
+            "success": True,
+            "message": "Calendar event deleted successfully."
         }
 
     finally:
