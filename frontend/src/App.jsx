@@ -12,6 +12,7 @@ import LeadInsights from "./pages/LeadInsights";
 import Analytics from "./pages/Analytics";
 import History from "./pages/History";
 import CompetitorAnalysis from "./pages/CompetitorAnalysis";
+import MarketingCalendar from "./pages/MarketingCalendar";
 
 function Layout() {
   return (
@@ -29,9 +30,15 @@ function Layout() {
           <Route path="/insights" element={<LeadInsights />} />
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/history" element={<History />} />
+
           <Route
             path="/competitor-analysis"
             element={<CompetitorAnalysis />}
+          />
+
+          <Route
+            path="/marketing-calendar"
+            element={<MarketingCalendar />}
           />
         </Routes>
       </div>
