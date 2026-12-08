@@ -22,7 +22,7 @@ from ai_service import generate_ai_content
 app = FastAPI(
     title="MarketAI Backend",
     description="AI-powered Sales and Marketing Assistant",
-    version="3.1.0"
+    version="3.2.0"
 )
 
 
@@ -108,6 +108,20 @@ def create_tables():
         )
     """)
 
+    # NEW: CAMPAIGNS TABLE
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS campaigns (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            campaign_title TEXT NOT NULL,
+            product TEXT DEFAULT '',
+            audience TEXT DEFAULT '',
+            platform TEXT DEFAULT '',
+            goal TEXT DEFAULT '',
+            campaign_data TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
     connection.commit()
     connection.close()
 
@@ -144,6 +158,16 @@ class SalesPitchCreate(BaseModel):
     benefits: str = Field(min_length=1)
     tone: str = Field(min_length=1)
     pitch: str = Field(min_length=1)
+
+
+# NEW: CAMPAIGN MODEL
+class CampaignCreate(BaseModel):
+    campaign_title: str = Field(min_length=1)
+    product: str = ""
+    audience: str = ""
+    platform: str = ""
+    goal: str = ""
+    campaign_data: dict
 
 
 class CompetitorCreate(BaseModel):
@@ -625,6 +649,109 @@ def generate_content(request: AIRequest):
 
     except Exception as error:
         raise HTTPException(status_code=500, detail=str(error))
+
+
+# ==================================================
+# CAMPAIGN MANAGEMENT APIs
+# ==================================================
+
+@app.post("/api/campaigns")
+def save_campaign(request: CampaignCreate):
+    connection = get_db()
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute("""
+            INSERT INTO campaigns (
+                campaign_title,
+                product,
+                audience,
+                platform,
+                goal,
+                campaign_data
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (
+            request.campaign_title.strip(),
+            request.product.strip(),
+            request.audience.strip(),
+            request.platform.strip(),
+            request.goal.strip(),
+            json.dumps(request.campaign_data)
+        ))
+
+        connection.commit()
+        campaign_id = cursor.lastrowid
+
+        return {
+            "success": True,
+            "message": "Campaign saved successfully.",
+            "id": campaign_id
+        }
+
+    finally:
+        connection.close()
+
+
+@app.get("/api/campaigns")
+def get_campaigns():
+    connection = get_db()
+    connection.row_factory = sqlite3.Row
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute("""
+            SELECT * FROM campaigns
+            ORDER BY created_at DESC, id DESC
+        """)
+
+        campaigns = []
+
+        for row in cursor.fetchall():
+            campaign = dict(row)
+
+            try:
+                campaign["campaign_data"] = json.loads(
+                    campaign["campaign_data"]
+                )
+            except (json.JSONDecodeError, TypeError):
+                campaign["campaign_data"] = {}
+
+            campaigns.append(campaign)
+
+        return campaigns
+
+    finally:
+        connection.close()
+
+
+@app.delete("/api/campaigns/{campaign_id}")
+def delete_campaign(campaign_id: int):
+    connection = get_db()
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute(
+            "DELETE FROM campaigns WHERE id = ?",
+            (campaign_id,)
+        )
+
+        deleted = cursor.rowcount
+        connection.commit()
+
+        if deleted == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="Campaign not found."
+            )
+
+        return {
+            "success": True,
+            "message": "Campaign deleted successfully."
+        }
+
+    finally:
+        connection.close()
 
 
 # ==================================================
