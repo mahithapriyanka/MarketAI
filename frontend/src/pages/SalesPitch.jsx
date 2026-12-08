@@ -1,241 +1,223 @@
 
 import { useState } from "react";
-import { MessageSquare, Sparkles, Copy, Loader2 } from "lucide-react";
+import { Sparkles } from "lucide-react";
 
-function SalesPitch() {
+export default function SalesPitch() {
   const [product, setProduct] = useState("");
   const [customer, setCustomer] = useState("");
   const [benefits, setBenefits] = useState("");
   const [tone, setTone] = useState("Professional");
-  const [message, setMessage] = useState("");
-  const [result, setResult] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [pitch, setPitch] = useState("");
 
-  const handleGenerate = async (e) => {
-    e.preventDefault();
-    setMessage("");
-    setResult(null);
+  const tones = [
+    "Professional",
+    "Friendly",
+    "Persuasive",
+    "Confident",
+    "Creative",
+  ];
 
-    if (!product.trim() || !customer.trim()) {
-      setMessage("Please enter product and customer details.");
+  const labelStyle = {
+    display: "block",
+    color: "#1e293b",
+    fontSize: "15px",
+    fontWeight: "700",
+    marginBottom: "10px",
+  };
+
+  const inputStyle = {
+    width: "100%",
+    padding: "14px 16px",
+    border: "1px solid #cbd5e1",
+    borderRadius: "10px",
+    backgroundColor: "#ffffff",
+    color: "#1e293b",
+    fontSize: "15px",
+    outline: "none",
+    boxSizing: "border-box",
+  };
+
+  const generatePitch = () => {
+    if (!product.trim() || !customer.trim() || !benefits.trim()) {
+      alert("Please fill in all fields.");
       return;
     }
 
-    const prompt = `
-Task: Generate a Sales Pitch.
+    setPitch(
+      `Hello ${customer}!
 
-Product / Service: ${product}
-Target Customer: ${customer}
-Key Benefits: ${benefits || "Not specified"}
-Pitch Tone: ${tone}
+Introducing ${product}, designed especially for your needs.
 
-Create a persuasive and personalized sales pitch.
-`;
+${benefits}
 
-    try {
-      setLoading(true);
-
-      const response = await fetch("https://marketai-kwq2.onrender.com/api/generate", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ prompt }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.detail || "Unable to generate sales pitch.");
-      }
-
-      const generated = data.result;
-      setResult(generated);
-
-      // Save sales pitch to History
-      const savedHistory = JSON.parse(
-        localStorage.getItem("marketai_history") || "[]"
-      );
-
-      const pitch =
-        generated.sales_pitch ||
-        generated.pitch ||
-        generated.content ||
-        "";
-
-      const historyItem = {
-        id: Date.now(),
-        title: `${product} Sales Pitch`,
-        type: "Sales Pitch",
-        date: new Date().toLocaleString(),
-        description: pitch,
-      };
-
-      localStorage.setItem(
-        "marketai_history",
-        JSON.stringify([historyItem, ...savedHistory])
-      );
-
-      setMessage("Sales pitch generated and saved to History!");
-    } catch (error) {
-      setMessage(
-        error.message || "Backend connection failed. Please try again."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const pitchText =
-    result?.sales_pitch ||
-    result?.pitch ||
-    result?.content ||
-    "";
-
-  const copyPitch = () => {
-    if (pitchText) {
-      navigator.clipboard.writeText(pitchText);
-      setMessage("Sales pitch copied successfully!");
-    }
+Experience the difference today. Let's get started!`
+    );
   };
 
   return (
-    <div className="p-8">
-      <h1 className="text-2xl font-bold text-slate-800">
-        AI Sales Pitch Generator
-      </h1>
+    <div style={{
+      minHeight: "100vh",
+      backgroundColor: "#f8fafc",
+      padding: "30px",
+      color: "#1e293b",
+    }}>
 
-      <p className="text-slate-500 mt-2 mb-8">
-        Create persuasive sales pitches for your customers.
-      </p>
+      <div style={{ maxWidth: "1100px", margin: "0 auto" }}>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <form
-          onSubmit={handleGenerate}
-          className="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 space-y-5"
-        >
-          <div>
-            <label className="block font-semibold text-sm mb-2">
+        <h1 style={{
+          color: "#0f172a",
+          fontSize: "30px",
+          fontWeight: "800",
+          marginBottom: "8px",
+        }}>
+          AI Sales Pitch Generator
+        </h1>
+
+        <p style={{
+          color: "#64748b",
+          fontSize: "15px",
+          marginBottom: "30px",
+        }}>
+          Create persuasive sales pitches for your customers.
+        </p>
+
+        <div style={{
+          backgroundColor: "#ffffff",
+          padding: "32px",
+          borderRadius: "18px",
+          border: "1px solid #e2e8f0",
+          boxShadow: "0 4px 15px rgba(0,0,0,0.05)",
+        }}>
+
+          <div style={{ marginBottom: "25px" }}>
+            <label style={labelStyle}>
               Product / Service
             </label>
             <input
+              style={inputStyle}
               value={product}
               onChange={(e) => setProduct(e.target.value)}
-              placeholder="Enter product or service"
-              className="w-full border border-slate-300 rounded-xl p-3"
+              placeholder="Enter your product or service"
             />
           </div>
 
-          <div>
-            <label className="block font-semibold text-sm mb-2">
+          <div style={{ marginBottom: "25px" }}>
+            <label style={labelStyle}>
               Target Customer
             </label>
             <input
+              style={inputStyle}
               value={customer}
               onChange={(e) => setCustomer(e.target.value)}
-              placeholder="Example: Small business owners"
-              className="w-full border border-slate-300 rounded-xl p-3"
+              placeholder="Example: College Students, Business Owners"
             />
           </div>
 
-          <div>
-            <label className="block font-semibold text-sm mb-2">
+          <div style={{ marginBottom: "25px" }}>
+            <label style={labelStyle}>
               Key Benefits
             </label>
             <textarea
+              style={{
+                ...inputStyle,
+                minHeight: "120px",
+                resize: "vertical",
+              }}
               value={benefits}
               onChange={(e) => setBenefits(e.target.value)}
-              placeholder="Enter the main benefits..."
-              rows="4"
-              className="w-full border border-slate-300 rounded-xl p-3"
+              placeholder="Describe the main benefits of your product or service"
             />
           </div>
 
-          <div>
-            <label className="block font-semibold text-sm mb-2">
+          <div style={{ marginBottom: "30px" }}>
+            <label style={labelStyle}>
               Pitch Tone
             </label>
-            <select
-              value={tone}
-              onChange={(e) => setTone(e.target.value)}
-              className="w-full border border-slate-300 rounded-xl p-3"
-            >
-              <option>Professional</option>
-              <option>Friendly</option>
-              <option>Persuasive</option>
-              <option>Confident</option>
-              <option>Creative</option>
-            </select>
+
+            <div style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "12px",
+            }}>
+              {tones.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => setTone(item)}
+                  style={{
+                    padding: "11px 20px",
+                    borderRadius: "9px",
+                    border: tone === item
+                      ? "1px solid #7c3aed"
+                      : "1px solid #cbd5e1",
+                    backgroundColor: tone === item
+                      ? "#7c3aed"
+                      : "#ffffff",
+                    color: tone === item
+                      ? "#ffffff"
+                      : "#334155",
+                    fontWeight: "600",
+                    fontSize: "14px",
+                    cursor: "pointer",
+                  }}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
           </div>
 
           <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-violet-600 hover:bg-violet-700 disabled:opacity-60 text-white font-semibold p-3 rounded-xl flex items-center justify-center gap-2"
+            onClick={generatePitch}
+            style={{
+              width: "100%",
+              padding: "16px",
+              backgroundColor: "#7c3aed",
+              color: "#ffffff",
+              border: "none",
+              borderRadius: "10px",
+              fontSize: "16px",
+              fontWeight: "700",
+              cursor: "pointer",
+              display: "flex",
+              justifyContent: "center",
+              alignItems: "center",
+              gap: "10px",
+            }}
           >
-            {loading ? (
-              <Loader2 className="animate-spin" size={19} />
-            ) : (
-              <Sparkles size={19} />
-            )}
-            {loading ? "Generating..." : "Generate Sales Pitch"}
+            <Sparkles size={19} />
+            Generate Sales Pitch
           </button>
 
-          {message && (
-            <p className="bg-violet-50 text-violet-700 p-3 rounded-xl text-sm">
-              {message}
-            </p>
-          )}
-        </form>
+          {pitch && (
+            <div style={{
+              marginTop: "25px",
+              padding: "24px",
+              backgroundColor: "#f5f3ff",
+              border: "1px solid #ddd6fe",
+              borderRadius: "12px",
+            }}>
+              <h2 style={{
+                color: "#5b21b6",
+                fontSize: "20px",
+                fontWeight: "700",
+                marginBottom: "15px",
+              }}>
+                Generated Sales Pitch
+              </h2>
 
-        <div className="bg-gradient-to-br from-violet-600 to-indigo-700 text-white p-6 rounded-2xl h-fit">
-          <MessageSquare size={32} />
-          <h2 className="text-xl font-bold mt-5">
-            AI Sales Assistant
-          </h2>
-          <p className="text-violet-100 text-sm mt-3 leading-6">
-            Generate personalized sales pitches based on your product,
-            customer requirements and communication style.
-          </p>
+              <p style={{
+                color: "#334155",
+                whiteSpace: "pre-line",
+                lineHeight: "1.8",
+              }}>
+                {pitch}
+              </p>
+            </div>
+          )}
+
         </div>
       </div>
-
-      {result && (
-        <div className="mt-8 bg-white border border-slate-200 rounded-2xl p-6">
-          <div className="flex items-center justify-between gap-3 mb-4">
-            <h2 className="text-xl font-bold text-slate-800">
-              Generated Sales Pitch
-            </h2>
-
-            {pitchText && (
-              <button
-                onClick={copyPitch}
-                type="button"
-                className="flex items-center gap-2 bg-violet-100 text-violet-700 px-4 py-2 rounded-lg text-sm font-semibold"
-              >
-                <Copy size={16} />
-                Copy Pitch
-              </button>
-            )}
-          </div>
-
-          {pitchText ? (
-            <p className="text-slate-700 leading-7 whitespace-pre-wrap">
-              {pitchText}
-            </p>
-          ) : (
-            <pre className="text-sm text-slate-700 whitespace-pre-wrap">
-              {JSON.stringify(result, null, 2)}
-            </pre>
-          )}
-
-          <p className="text-xs text-slate-400 mt-4">
-            Mode: {result.mode || "Backend Demo Mode"}
-          </p>
-        </div>
-      )}
     </div>
   );
 }
-
-export default SalesPitch;
