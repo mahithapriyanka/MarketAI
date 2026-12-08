@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   Search,
   Megaphone,
@@ -7,29 +7,170 @@ import {
   Clock,
   Trash2,
   History as HistoryIcon,
+  RefreshCw,
 } from "lucide-react";
+
+const API_URL = "https://marketai-kwq2.onrender.com";
 
 export default function History() {
   const [history, setHistory] = useState([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  useEffect(() => {
-    const savedHistory = JSON.parse(
-      localStorage.getItem("marketai_history") || "[]"
-    );
-    setHistory(savedHistory);
+  const loadHistory = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      // Load locally saved campaign history
+      let savedHistory = [];
+
+      try {
+        savedHistory = JSON.parse(
+          localStorage.getItem("marketai_history") || "[]"
+        );
+
+        if (!Array.isArray(savedHistory)) {
+          savedHistory = [];
+        }
+      } catch {
+        savedHistory = [];
+      }
+
+      // Load sales pitches from backend database
+      const response = await fetch(`${API_URL}/api/sales-pitches`);
+
+      if (!response.ok) {
+        throw new Error("Unable to fetch sales pitch history.");
+      }
+
+      const data = await response.json();
+
+      const salesPitches = Array.isArray(data)
+        ? data
+        : data.sales_pitches || data.pitches || [];
+
+      // Convert database pitches into History items
+      const formattedPitches = salesPitches.map((pitch) => ({
+        id: `database-pitch-${pitch.id}`,
+        databaseId: pitch.id,
+        source: "database",
+        type: "Sales Pitch",
+        title: pitch.product || "Sales Pitch",
+        description: [
+          `Customer: ${pitch.customer || "N/A"}`,
+          `Benefits: ${pitch.benefits || "N/A"}`,
+          `Tone: ${pitch.tone || "N/A"}`,
+          "",
+          "Generated Pitch:",
+          pitch.pitch || "",
+        ].join("\n"),
+        date: pitch.created_at
+          ? new Date(
+              pitch.created_at.replace(" ", "T") + "Z"
+            ).toLocaleString()
+          : "Date unavailable",
+        created_at: pitch.created_at,
+      }));
+
+      // Combine campaigns and database sales pitches
+      const combinedHistory = [
+        ...savedHistory.map((item) => ({
+          ...item,
+          source: "local",
+        })),
+        ...formattedPitches,
+      ];
+
+      // Sort newest first
+      combinedHistory.sort((a, b) => {
+        const dateA = new Date(
+          a.created_at || a.timestamp || a.date || 0
+        ).getTime();
+
+        const dateB = new Date(
+          b.created_at || b.timestamp || b.date || 0
+        ).getTime();
+
+        return dateB - dateA;
+      });
+
+      setHistory(combinedHistory);
+    } catch (err) {
+      console.error("History loading error:", err);
+      setError(
+        "Unable to load database sales pitches. Please refresh."
+      );
+
+      // Still show locally saved campaigns if backend is unavailable
+      try {
+        const savedHistory = JSON.parse(
+          localStorage.getItem("marketai_history") || "[]"
+        );
+
+        setHistory(
+          Array.isArray(savedHistory)
+            ? savedHistory.map((item) => ({
+                ...item,
+                source: "local",
+              }))
+            : []
+        );
+      } catch {
+        setHistory([]);
+      }
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
+  useEffect(() => {
+    loadHistory();
+  }, [loadHistory]);
+
   const deleteItem = (id) => {
-    const updatedHistory = history.filter((item) => item.id !== id);
+    const item = history.find((entry) => entry.id === id);
+
+    // Database sales pitches cannot be deleted through the current API
+    if (item?.source === "database") {
+      alert(
+        "This sales pitch is saved in the database. Database delete API is not connected yet."
+      );
+      return;
+    }
+
+    const updatedHistory = history.filter(
+      (entry) => entry.id !== id
+    );
+
     setHistory(updatedHistory);
-    localStorage.setItem("marketai_history", JSON.stringify(updatedHistory));
+
+    const localItems = updatedHistory.filter(
+      (entry) => entry.source !== "database"
+    );
+
+    localStorage.setItem(
+      "marketai_history",
+      JSON.stringify(
+        localItems.map(({ source, ...item }) => item)
+      )
+    );
   };
 
   const clearHistory = () => {
-    setHistory([]);
+    const confirmClear = window.confirm(
+      "Clear all locally saved campaign history? Database sales pitches will remain saved."
+    );
+
+    if (!confirmClear) return;
+
     localStorage.removeItem("marketai_history");
+
+    setHistory((previous) =>
+      previous.filter((item) => item.source === "database")
+    );
   };
 
   const filteredHistory = history.filter((item) => {
@@ -37,18 +178,36 @@ export default function History() {
       item.title?.toLowerCase().includes(search.toLowerCase()) ||
       item.description?.toLowerCase().includes(search.toLowerCase());
 
-    const matchesFilter = filter === "All" || item.type === filter;
+    const matchesFilter =
+      filter === "All" || item.type === filter;
 
     return matchesSearch && matchesFilter;
   });
 
   return (
     <div className="p-6 md:p-8 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-800">History</h1>
-        <p className="text-slate-500 mt-1">
-          View your previously generated marketing content.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-800">
+            History
+          </h1>
+
+          <p className="text-slate-500 mt-1">
+            View your previously generated marketing content.
+          </p>
+        </div>
+
+        <button
+          onClick={loadHistory}
+          disabled={loading}
+          className="flex items-center justify-center gap-2 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+        >
+          <RefreshCw
+            size={16}
+            className={loading ? "animate-spin" : ""}
+          />
+          Refresh
+        </button>
       </div>
 
       <div className="bg-white p-4 rounded-2xl border border-slate-200 flex flex-col md:flex-row gap-4">
@@ -57,6 +216,7 @@ export default function History() {
             className="absolute left-3 top-3 text-slate-400"
             size={18}
           />
+
           <input
             type="text"
             placeholder="Search history..."
@@ -77,6 +237,12 @@ export default function History() {
         </select>
       </div>
 
+      {error && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-700">
+          {error}
+        </div>
+      )}
+
       <div className="bg-white rounded-2xl border border-slate-200 p-6">
         <div className="flex justify-between items-center mb-6 gap-3">
           <h2 className="text-lg font-bold text-slate-800">
@@ -88,7 +254,7 @@ export default function History() {
               {filteredHistory.length} items
             </span>
 
-            {history.length > 0 && (
+            {history.some((item) => item.source !== "database") && (
               <button
                 onClick={clearHistory}
                 className="text-sm text-red-500 hover:text-red-700"
@@ -99,11 +265,21 @@ export default function History() {
           </div>
         </div>
 
-        {filteredHistory.length > 0 ? (
+        {loading ? (
+          <div className="text-center py-12 text-slate-400">
+            <RefreshCw
+              size={30}
+              className="mx-auto mb-3 animate-spin"
+            />
+            <p>Loading history...</p>
+          </div>
+        ) : filteredHistory.length > 0 ? (
           <div className="space-y-4">
             {filteredHistory.map((item) => {
               const Icon =
-                item.type === "Campaign" ? Megaphone : MessageSquareText;
+                item.type === "Campaign"
+                  ? Megaphone
+                  : MessageSquareText;
 
               return (
                 <div
@@ -130,27 +306,42 @@ export default function History() {
                       {item.description}
                     </p>
 
-                    <span className="inline-block mt-3 text-xs bg-blue-50 text-blue-700 px-3 py-1 rounded-full">
-                      {item.type}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2 mt-3">
+                      <span className="inline-block text-xs bg-blue-50 text-blue-700 px-3 py-1 rounded-full">
+                        {item.type}
+                      </span>
+
+                      {item.source === "database" && (
+                        <span className="inline-block text-xs bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full">
+                          Database Saved
+                        </span>
+                      )}
+                    </div>
                   </div>
 
-                  <button
-                    onClick={() => deleteItem(item.id)}
-                    className="text-red-500 hover:text-red-700 p-2"
-                    title="Delete"
-                  >
-                    <Trash2 size={18} />
-                  </button>
+                  {item.source !== "database" && (
+                    <button
+                      onClick={() => deleteItem(item.id)}
+                      className="text-red-500 hover:text-red-700 p-2"
+                      title="Delete"
+                    >
+                      <Trash2 size={18} />
+                    </button>
+                  )}
                 </div>
               );
             })}
           </div>
         ) : (
           <div className="text-center py-12 text-slate-400">
-            <HistoryIcon size={40} className="mx-auto mb-3 opacity-50" />
+            <HistoryIcon
+              size={40}
+              className="mx-auto mb-3 opacity-50"
+            />
 
-            <p className="font-semibold">No history found.</p>
+            <p className="font-semibold">
+              No history found.
+            </p>
 
             <p className="text-sm mt-2">
               Generate a campaign or sales pitch to see it here.
@@ -160,7 +351,7 @@ export default function History() {
       </div>
 
       <p className="text-xs text-slate-400">
-        Generated campaigns and sales pitches are saved in browser storage.
+        Campaigns are loaded from browser storage. Sales pitches are loaded from the MarketAI database.
       </p>
     </div>
   );
