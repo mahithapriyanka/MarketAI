@@ -257,18 +257,47 @@ Requirements:
         if not ai_text:
             raise RuntimeError("Groq returned an empty response.")
 
-        # Remove optional Markdown code fences
+       
+        # Clean and extract JSON from Groq response
+
+        import re
 
         ai_text = ai_text.strip()
 
-        if ai_text.startswith("```"):
+        # Remove Markdown code fences
+        ai_text = re.sub(
+            r"^```(?:json)?\s*",
+            "",
+            ai_text,
+            flags=re.IGNORECASE
+        )
 
-            ai_text = ai_text.split("\n", 1)[-1]
+        ai_text = re.sub(
+            r"\s*```$",
+            "",
+            ai_text
+        )
 
-            if ai_text.endswith("```"):
-                ai_text = ai_text[:-3].strip()
+        # Extract JSON object
+        start = ai_text.find("{")
+        end = ai_text.rfind("}")
+
+        if start == -1 or end == -1 or end < start:
+            raise RuntimeError(
+                "Groq did not return a valid JSON object."
+            )
+
+        ai_text = ai_text[start:end + 1]
 
         generated = json.loads(ai_text)
+
+        if not isinstance(generated, dict):
+            raise RuntimeError("Groq returned an invalid JSON object.")
+
+        # Ensure sales pitch exists
+        if is_sales_pitch and not generated.get("sales_pitch"):
+            raise RuntimeError("Groq did not generate a sales pitch.")
+
 
         generated["mode"] = "Groq Cloud - AI Generated"
 

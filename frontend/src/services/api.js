@@ -1,65 +1,80 @@
 
 const API_URL = "https://marketai-kwq2.onrender.com";
 
+// ==========================================
+// COMMON API HELPER
+// ==========================================
+
+async function apiRequest(endpoint, options = {}) {
+  const response = await fetch(`${API_URL}${endpoint}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(
+      data.detail || data.message || `API request failed: ${response.status}`
+    );
+  }
+
+  return data;
+}
+
+// ==========================================
+// AI CONTENT GENERATION - GROQ
+// ==========================================
+
+export async function generateAIContent(prompt) {
+  return apiRequest("/api/generate", {
+    method: "POST",
+    body: JSON.stringify({ prompt }),
+  });
+}
+
+// ==========================================
 // LEADS
+// ==========================================
+
 export async function getLeads() {
-  const response = await fetch(`${API_URL}/api/leads`);
-  if (!response.ok) throw new Error("Failed to fetch leads");
-  return response.json();
+  return apiRequest("/api/leads");
 }
 
 export async function addLead(lead) {
-  const response = await fetch(`${API_URL}/api/leads`, {
+  return apiRequest("/api/leads", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(lead),
   });
-
-  if (!response.ok) throw new Error("Failed to add lead");
-  return response.json();
 }
 
 export async function updateLead(id, status) {
-  const response = await fetch(`${API_URL}/api/leads/${id}`, {
+  return apiRequest(`/api/leads/${id}`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ status }),
   });
-
-  if (!response.ok) throw new Error("Failed to update lead");
-  return response.json();
 }
 
 export async function deleteLead(id) {
-  const response = await fetch(`${API_URL}/api/leads/${id}`, {
+  return apiRequest(`/api/leads/${id}`, {
     method: "DELETE",
   });
-
-  if (!response.ok) throw new Error("Failed to delete lead");
-  return response.json();
 }
 
+// ==========================================
 // SALES PITCHES
+// ==========================================
+
 export async function getSalesPitches() {
-  const response = await fetch(`${API_URL}/api/sales-pitches`);
-
-  if (!response.ok) {
-    throw new Error("Failed to fetch sales pitches");
-  }
-
-  return response.json();
+  return apiRequest("/api/sales-pitches");
 }
 
 export async function saveSalesPitch(pitchData) {
-  const response = await fetch(`${API_URL}/api/sales-pitches`, {
+  return apiRequest("/api/sales-pitches", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(pitchData),
   });
-
-  if (!response.ok) {
-    throw new Error("Failed to save sales pitch");
-  }
-
-  return response.json();
 }

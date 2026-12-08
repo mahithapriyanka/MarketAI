@@ -1,7 +1,7 @@
 
 import { useState } from "react";
-import { Sparkles } from "lucide-react";
-import { saveSalesPitch } from "../services/api";
+import { Sparkles, Copy, RefreshCw } from "lucide-react";
+import { saveSalesPitch, generateAIContent } from "../services/api";
 
 export default function SalesPitch() {
   const [product, setProduct] = useState("");
@@ -45,32 +45,80 @@ export default function SalesPitch() {
       return;
     }
 
-    const generatedPitch = `Hello ${customer}!
-
-Introducing ${product}, designed especially for your needs.
-
-${benefits}
-
-Experience the difference today. Let's get started!`;
-
     setSaving(true);
+    setPitch("");
 
     try {
-      await saveSalesPitch({
-        product: product.trim(),
-        customer: customer.trim(),
-        benefits: benefits.trim(),
-        tone,
-        pitch: generatedPitch,
-      });
+      const prompt = `
+Task: Generate a Sales Pitch.
+
+Product: ${product.trim()}
+Target Customer: ${customer.trim()}
+Key Benefits: ${benefits.trim()}
+Selected Tone: ${tone}
+
+Create a detailed, personalized and persuasive sales pitch.
+
+Requirements:
+- Approximately 180-220 words.
+- Write 3-4 meaningful paragraphs.
+- Start with an engaging hook.
+- Explain how the product benefits the target customer.
+- Explain all supplied benefits naturally.
+- Use the selected tone.
+- End with a strong call to action.
+- Do not simply repeat the supplied information.
+- Do not invent product features, claims, prices or guarantees.
+
+Return a valid JSON object with these keys:
+sales_pitch, product, target_customer, key_benefits, pitch_tone, call_to_action.
+`;
+
+      const response = await generateAIContent(prompt);
+
+      const result = response?.result ?? response;
+
+      if (!result?.sales_pitch) {
+        throw new Error("AI did not return a valid sales pitch.");
+      }
+
+      const generatedPitch =
+  typeof result.sales_pitch === "string"
+    ? result.sales_pitch
+    : JSON.stringify(result.sales_pitch);
 
       setPitch(generatedPitch);
-      alert("Sales pitch generated and saved successfully!");
+
+      try {
+        await saveSalesPitch({
+          product: product.trim(),
+          customer: customer.trim(),
+          benefits: benefits.trim(),
+          tone,
+          pitch: generatedPitch,
+        });
+      } catch (saveError) {
+        console.error("Sales pitch save error:", saveError);
+        alert("Pitch generated, but saving failed. Please try again.");
+      }
+
     } catch (error) {
-      console.error("Sales pitch save error:", error);
-      alert("Unable to save sales pitch. Please try again.");
+      console.error("AI Sales Pitch generation error:", error);
+      alert(
+        error?.message ||
+        "Unable to generate sales pitch. Please check the backend connection."
+      );
     } finally {
       setSaving(false);
+    }
+  };
+
+  const copyPitch = async () => {
+    try {
+      await navigator.clipboard.writeText(pitch);
+      alert("Sales pitch copied successfully!");
+    } catch (error) {
+      alert("Unable to copy the sales pitch.");
     }
   };
 
@@ -96,7 +144,7 @@ Experience the difference today. Let's get started!`;
           fontSize: "15px",
           marginBottom: "30px",
         }}>
-          Create persuasive sales pitches for your customers.
+          Create persuasive AI-powered sales pitches for your customers.
         </p>
 
         <div style={{
@@ -197,7 +245,7 @@ Experience the difference today. Let's get started!`;
             }}
           >
             <Sparkles size={19} />
-            {saving ? "Saving Sales Pitch..." : "Generate Sales Pitch"}
+            {saving ? "Generating AI Sales Pitch..." : "Generate Sales Pitch"}
           </button>
 
           {pitch && (
@@ -208,14 +256,41 @@ Experience the difference today. Let's get started!`;
               border: "1px solid #ddd6fe",
               borderRadius: "12px",
             }}>
-              <h2 style={{
-                color: "#5b21b6",
-                fontSize: "20px",
-                fontWeight: "700",
+              <div style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: "12px",
                 marginBottom: "15px",
               }}>
-                Generated Sales Pitch
-              </h2>
+                <h2 style={{
+                  color: "#5b21b6",
+                  fontSize: "20px",
+                  fontWeight: "700",
+                  margin: 0,
+                }}>
+                  Generated Sales Pitch
+                </h2>
+
+                <button
+                  onClick={copyPitch}
+                  style={{
+                    padding: "9px 14px",
+                    border: "1px solid #c4b5fd",
+                    borderRadius: "8px",
+                    backgroundColor: "#ffffff",
+                    color: "#5b21b6",
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "7px",
+                  }}
+                >
+                  <Copy size={16} />
+                  Copy Pitch
+                </button>
+              </div>
 
               <p style={{
                 color: "#334155",
@@ -224,6 +299,26 @@ Experience the difference today. Let's get started!`;
               }}>
                 {pitch}
               </p>
+
+              <button
+                onClick={generatePitch}
+                disabled={saving}
+                style={{
+                  marginTop: "15px",
+                  padding: "11px 17px",
+                  backgroundColor: "#7c3aed",
+                  color: "#ffffff",
+                  border: "none",
+                  borderRadius: "8px",
+                  cursor: saving ? "not-allowed" : "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                }}
+              >
+                <RefreshCw size={16} />
+                Regenerate Pitch
+              </button>
             </div>
           )}
         </div>
