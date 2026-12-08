@@ -1,26 +1,34 @@
 
-from fastapi import FastAPI, HTTPException
+import sqlite3
+import os
+import json
+import time
+import hmac
+import hashlib
+import base64
+import secrets
+
+from fastapi import FastAPI, HTTPException, Header, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-import sqlite3
 
 from ai_service import generate_ai_content
 
 
-# --------------------------------------------------
+# ==================================================
 # INITIALIZE APPLICATION
-# --------------------------------------------------
+# ==================================================
 
 app = FastAPI(
     title="MarketAI Backend",
     description="AI-powered Sales and Marketing Assistant",
-    version="2.0.1"
+    version="3.0.0"
 )
 
 
-# --------------------------------------------------
-# CORS CONFIGURATION - FIXED
-# --------------------------------------------------
+# ==================================================
+# CORS CONFIGURATION
+# ==================================================
 
 app.add_middleware(
     CORSMiddleware,
@@ -36,9 +44,9 @@ app.add_middleware(
 )
 
 
-# --------------------------------------------------
+# ==================================================
 # DATABASE CONFIGURATION
-# --------------------------------------------------
+# ==================================================
 
 DATABASE = "marketai.db"
 
@@ -76,6 +84,18 @@ def create_tables():
         )
     """)
 
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS support_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL,
+            subject TEXT NOT NULL,
+            message TEXT NOT NULL,
+            status TEXT DEFAULT 'Pending',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
     connection.commit()
     connection.close()
 
@@ -83,9 +103,9 @@ def create_tables():
 create_tables()
 
 
-# --------------------------------------------------
+# ==================================================
 # REQUEST MODELS
-# --------------------------------------------------
+# ==================================================
 
 class LeadCreate(BaseModel):
     name: str
@@ -134,9 +154,156 @@ class CompetitorAnalysisRequest(BaseModel):
     competitor_ids: list[int] = Field(default_factory=list)
 
 
-# --------------------------------------------------
+class SupportMessageCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    email: str = Field(min_length=5, max_length=150)
+    subject: str = Field(min_length=3, max_length=200)
+    message: str = Field(min_length=5, max_length=3000)
+
+
+class SupportMessageStatusUpdate(BaseModel):
+    status: str
+
+
+class AdminLoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=100)
+    password: str = Field(min_length=1, max_length=200)
+
+
+# ==================================================
+# ADMIN AUTHENTICATION
+# ==================================================
+
+TOKEN_EXPIRY = 8 * 60 * 60  # 8 hours
+
+
+def create_admin_token(username: str):
+    secret = os.getenv("ADMIN_SECRET_KEY")
+
+    if not secret:
+        raise HTTPException(
+            status_code=503,
+            detail="Admin authentication is not configured."
+        )
+
+    payload = {
+        "username": username,
+        "expires": int(time.time()) + TOKEN_EXPIRY
+    }
+
+    encoded = base64.urlsafe_b64encode(
+        json.dumps(payload).encode()
+    ).decode().rstrip("=")
+
+    signature = hmac.new(
+        secret.encode(),
+        encoded.encode(),
+        hashlib.sha256
+    ).hexdigest()
+
+    return f"{encoded}.{signature}"
+
+
+def require_admin(authorization: str = Header(None)):
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(
+            status_code=401,
+            detail="Admin login required."
+        )
+
+    token = authorization[len("Bearer "):].strip()
+
+    try:
+        encoded, received_signature = token.split(".", 1)
+
+        secret = os.getenv("ADMIN_SECRET_KEY")
+        configured_username = os.getenv("ADMIN_USERNAME")
+
+        if not secret or not configured_username:
+            raise ValueError("Admin authentication is not configured.")
+
+        expected_signature = hmac.new(
+            secret.encode(),
+            encoded.encode(),
+            hashlib.sha256
+        ).hexdigest()
+
+        if not hmac.compare_digest(
+            received_signature,
+            expected_signature
+        ):
+            raise ValueError("Invalid token signature.")
+
+        padded = encoded + "=" * (-len(encoded) % 4)
+
+        payload = json.loads(
+            base64.urlsafe_b64decode(padded)
+        )
+
+        if payload.get("expires", 0) < int(time.time()):
+            raise ValueError("Token expired.")
+
+        if not hmac.compare_digest(
+            str(payload.get("username", "")),
+            configured_username
+        ):
+            raise ValueError("Invalid admin user.")
+
+        return configured_username
+
+    except Exception:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired admin session."
+        )
+
+
+@app.post("/api/admin/login")
+def admin_login(request: AdminLoginRequest):
+    admin_username = os.getenv("ADMIN_USERNAME")
+    admin_password = os.getenv("ADMIN_PASSWORD")
+
+    if not admin_username or not admin_password:
+        raise HTTPException(
+            status_code=503,
+            detail="Admin credentials are not configured."
+        )
+
+    username_valid = secrets.compare_digest(
+        request.username,
+        admin_username
+    )
+
+    password_valid = secrets.compare_digest(
+        request.password,
+        admin_password
+    )
+
+    if not username_valid or not password_valid:
+        raise HTTPException(
+            status_code=401,
+            detail="Incorrect username or password."
+        )
+
+    return {
+        "success": True,
+        "access_token": create_admin_token(admin_username),
+        "token_type": "bearer",
+        "expires_in": TOKEN_EXPIRY
+    }
+
+
+@app.get("/api/admin/me")
+def verify_admin(admin: str = Depends(require_admin)):
+    return {
+        "authenticated": True,
+        "username": admin
+    }
+
+
+# ==================================================
 # HOME API
-# --------------------------------------------------
+# ==================================================
 
 @app.get("/")
 def home():
@@ -146,18 +313,18 @@ def home():
     }
 
 
-# --------------------------------------------------
+# ==================================================
 # HEALTH CHECK
-# --------------------------------------------------
+# ==================================================
 
 @app.get("/health")
 def health():
     return {"status": "healthy"}
 
 
-# --------------------------------------------------
+# ==================================================
 # LEAD MANAGEMENT APIs
-# --------------------------------------------------
+# ==================================================
 
 @app.get("/api/leads")
 def get_leads():
@@ -235,9 +402,9 @@ def delete_lead(lead_id: int):
     return {"message": "Lead deleted successfully"}
 
 
-# --------------------------------------------------
+# ==================================================
 # LEAD INSIGHTS API
-# --------------------------------------------------
+# ==================================================
 
 @app.get("/api/lead-insights")
 def lead_insights():
@@ -270,7 +437,9 @@ def lead_insights():
     connection.close()
 
     converted = status_data.get("Converted", 0)
-    conversion_rate = round((converted / total) * 100, 2) if total else 0
+    conversion_rate = round(
+        (converted / total) * 100, 2
+    ) if total else 0
 
     return {
         "total_leads": total,
@@ -283,9 +452,9 @@ def lead_insights():
     }
 
 
-# --------------------------------------------------
+# ==================================================
 # ANALYTICS API
-# --------------------------------------------------
+# ==================================================
 
 @app.get("/api/analytics")
 def get_analytics():
@@ -319,7 +488,9 @@ def get_analytics():
             "source": row[0],
             "total": row[1],
             "converted": row[2],
-            "conversion_rate": round((row[2] / row[1]) * 100, 2) if row[1] else 0
+            "conversion_rate": round(
+                (row[2] / row[1]) * 100, 2
+            ) if row[1] else 0
         }
         for row in cursor.fetchall()
     ]
@@ -340,9 +511,9 @@ def get_analytics():
     }
 
 
-# --------------------------------------------------
+# ==================================================
 # AI LEAD ANALYSIS API
-# --------------------------------------------------
+# ==================================================
 
 @app.post("/api/lead-analysis")
 def ai_lead_analysis(request: LeadAnalysisRequest):
@@ -422,9 +593,9 @@ def ai_lead_analysis(request: LeadAnalysisRequest):
         raise HTTPException(status_code=500, detail=str(error))
 
 
-# --------------------------------------------------
+# ==================================================
 # AI CONTENT GENERATION API
-# --------------------------------------------------
+# ==================================================
 
 @app.post("/api/generate")
 def generate_content(request: AIRequest):
@@ -441,7 +612,7 @@ def generate_content(request: AIRequest):
 
 
 # ==================================================
-# COMPETITOR ANALYSIS MODULE
+# COMPETITOR MANAGEMENT APIs
 # ==================================================
 
 @app.get("/api/competitors")
@@ -567,9 +738,9 @@ def delete_competitor(competitor_id: int):
     }
 
 
-# --------------------------------------------------
+# ==================================================
 # GROQ-POWERED COMPETITOR ANALYSIS
-# --------------------------------------------------
+# ==================================================
 
 @app.post("/api/competitor-analysis")
 def analyze_competitors(request: CompetitorAnalysisRequest):
@@ -578,7 +749,9 @@ def analyze_competitors(request: CompetitorAnalysisRequest):
     cursor = connection.cursor()
 
     if request.competitor_ids:
-        placeholders = ",".join("?" for _ in request.competitor_ids)
+        placeholders = ",".join(
+            "?" for _ in request.competitor_ids
+        )
 
         cursor.execute(
             f"""
@@ -630,33 +803,13 @@ def analyze_competitors(request: CompetitorAnalysisRequest):
     Prepare a detailed professional competitor analysis with these sections:
 
     1. EXECUTIVE SUMMARY
-    Give an overview of the competitive landscape.
-
     2. SWOT ANALYSIS
-    Analyze our business:
-    - Strengths
-    - Weaknesses
-    - Opportunities
-    - Threats
-
     3. COMPETITOR PROFILES
-    Explain each competitor's positioning using the supplied information.
-
     4. COMPETITIVE ADVANTAGES
-    Identify possible areas where our business can differentiate itself.
-
     5. MARKET GAPS
-    Identify potential opportunities that appear underserved.
-
     6. PRICING AND PRODUCT STRATEGY
-    Provide suggestions based on the information supplied.
-    Do not assume unknown prices or product details.
-
     7. MARKETING STRATEGY
-    Suggest practical marketing approaches to compete effectively.
-
     8. ACTION PLAN
-    Provide immediate, short-term and long-term recommendations.
 
     IMPORTANT RULES:
     - Use the supplied information as the factual basis.
@@ -689,3 +842,140 @@ def analyze_competitors(request: CompetitorAnalysisRequest):
             status_code=500,
             detail=f"Competitor analysis failed: {str(error)}"
         )
+
+
+# ==================================================
+# CONTACT SUPPORT - PUBLIC SUBMISSION
+# ==================================================
+
+@app.post("/api/support-messages")
+def create_support_message(request: SupportMessageCreate):
+    name = request.name.strip()
+    email = request.email.strip()
+    subject = request.subject.strip()
+    message = request.message.strip()
+
+    if not all([name, email, subject, message]):
+        raise HTTPException(
+            status_code=400,
+            detail="All support form fields are required."
+        )
+
+    if (
+        "@" not in email
+        or "." not in email.split("@")[-1]
+        or " " in email
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Please enter a valid email address."
+        )
+
+    connection = get_db()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        INSERT INTO support_messages (name, email, subject, message)
+        VALUES (?, ?, ?, ?)
+    """, (name, email, subject, message))
+
+    connection.commit()
+    message_id = cursor.lastrowid
+    connection.close()
+
+    return {
+        "success": True,
+        "message": "Your support message has been submitted successfully.",
+        "id": message_id
+    }
+
+
+# ==================================================
+# ADMIN-ONLY SUPPORT MESSAGE MANAGEMENT
+# ==================================================
+
+@app.get("/api/support-messages")
+def get_support_messages(admin: str = Depends(require_admin)):
+    connection = get_db()
+    connection.row_factory = sqlite3.Row
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        SELECT * FROM support_messages
+        ORDER BY created_at DESC
+    """)
+
+    messages = [dict(row) for row in cursor.fetchall()]
+    connection.close()
+
+    return messages
+
+
+@app.put("/api/support-messages/{message_id}")
+def update_support_message_status(
+    message_id: int,
+    request: SupportMessageStatusUpdate,
+    admin: str = Depends(require_admin)
+):
+    if request.status not in [
+        "Pending",
+        "In Progress",
+        "Resolved"
+    ]:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid support message status."
+        )
+
+    connection = get_db()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        UPDATE support_messages
+        SET status = ?
+        WHERE id = ?
+    """, (request.status, message_id))
+
+    updated = cursor.rowcount
+    connection.commit()
+    connection.close()
+
+    if updated == 0:
+        raise HTTPException(
+            status_code=404,
+            detail="Support message not found."
+        )
+
+    return {
+        "success": True,
+        "message": "Support message status updated successfully."
+    }
+
+
+@app.delete("/api/support-messages/{message_id}")
+def delete_support_message(
+    message_id: int,
+    admin: str = Depends(require_admin)
+):
+    connection = get_db()
+    cursor = connection.cursor()
+
+    cursor.execute(
+        "DELETE FROM support_messages WHERE id = ?",
+        (message_id,)
+    )
+
+    deleted = cursor.rowcount
+    connection.commit()
+    connection.close()
+
+    if deleted == 0:
+        raise HTTPException(
+            status_code=404,
+            detail="Support message not found."
+        )
+
+    return {
+        "success": True,
+        "message": "Support message deleted successfully."
+    }

@@ -38,12 +38,12 @@ const sections = [
 ];
 
 const inputClass =
-  "w-full rounded-xl border border-white/10 bg-[#0b1020] px-3 py-3 text-sm text-white outline-none transition focus:border-violet-400";
+  "w-full rounded-xl border border-slate-700 bg-[#0B1220] px-4 py-3 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20";
 
 function Field({ label, children }) {
   return (
     <label className="mb-4 block">
-      <span className="mb-2 block text-xs font-medium text-slate-400">
+      <span className="mb-2 block text-sm font-medium text-slate-300">
         {label}
       </span>
       {children}
@@ -55,21 +55,19 @@ function getErrorMessage(error) {
   if (typeof error === "string") return error;
 
   if (Array.isArray(error)) {
-    return error
-      .map((item) => {
-        if (typeof item === "string") return item;
+    return error.map((item) => {
+      if (typeof item === "string") return item;
 
-        if (item && typeof item === "object") {
-          const location = Array.isArray(item.loc)
-            ? item.loc.join(" → ")
-            : "";
+      if (item && typeof item === "object") {
+        const location = Array.isArray(item.loc)
+          ? item.loc.join(" → ")
+          : "";
 
-          return `${location ? location + ": " : ""}${item.msg || item.message || JSON.stringify(item)}`;
-        }
+        return `${location ? location + ": " : ""}${item.msg || item.message || JSON.stringify(item)}`;
+      }
 
-        return String(item);
-      })
-      .join("\n");
+      return String(item);
+    }).join("\n");
   }
 
   if (error && typeof error === "object") {
@@ -228,7 +226,9 @@ IMPORTANT:
       if (!response.ok) {
         throw new Error(
           getErrorMessage(
-            data?.detail || data?.message || data?.error ||
+            data?.detail ||
+            data?.message ||
+            data?.error ||
             `Server error: ${response.status}`
           )
         );
@@ -249,13 +249,9 @@ IMPORTANT:
       }
 
       setResult(data);
-
     } catch (err) {
       console.error("AI Strategy Error:", err);
-
-      setError(
-        getErrorMessage(err?.message || err)
-      );
+      setError(getErrorMessage(err?.message || err));
     } finally {
       setLoading(false);
     }
@@ -273,7 +269,6 @@ IMPORTANT:
     try {
       await navigator.clipboard.writeText(resultText);
       setCopied(true);
-
       setTimeout(() => setCopied(false), 1800);
     } catch {
       setError(
@@ -283,24 +278,23 @@ IMPORTANT:
   };
 
   return (
-    <div className="min-h-screen space-y-6 bg-[#0b1020] p-4 text-white sm:p-6">
+    <main className="min-h-screen space-y-6 bg-[#0B1220] p-4 text-white sm:p-6 lg:p-8">
 
-      {/* Header */}
+      {/* Page Header */}
       <div>
-        <p className="mb-2 text-xs font-semibold tracking-[0.2em] text-violet-400">
+        <p className="mb-3 text-xs font-bold tracking-[0.2em] text-violet-400">
           MARKET INTELLIGENCE
         </p>
 
-        <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-violet-500/15 p-3">
-            <BrainCircuit className="text-violet-400" size={27} />
+        <div className="flex items-center gap-4">
+          <div className="rounded-2xl border border-violet-400/20 bg-violet-500/10 p-3">
+            <BrainCircuit className="text-violet-400" size={29} />
           </div>
 
           <div>
-            <h1 className="text-3xl font-bold">
+            <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
               AI Strategy Assistant
             </h1>
-
             <p className="mt-1 text-sm text-slate-400">
               Build smarter marketing strategies with AI-powered recommendations.
             </p>
@@ -308,16 +302,17 @@ IMPORTANT:
         </div>
       </div>
 
-      {/* Strategy Sections */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      {/* Strategy Categories */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {sections.map(({ title, icon: Icon }) => (
           <div
             key={title}
-            className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#141b2e] p-3"
+            className="flex items-center gap-3 rounded-xl border border-slate-700/70 bg-[#111C30] p-4 transition hover:border-violet-500/40"
           >
-            <Icon size={18} className="shrink-0 text-violet-400" />
-
-            <span className="text-xs font-medium text-slate-300">
+            <div className="rounded-lg bg-violet-500/10 p-2">
+              <Icon size={19} className="text-violet-400" />
+            </div>
+            <span className="text-sm font-medium text-slate-200">
               {title}
             </span>
           </div>
@@ -327,23 +322,24 @@ IMPORTANT:
       {/* Business Form */}
       <form
         onSubmit={generateStrategy}
-        className="rounded-2xl border border-white/10 bg-[#141b2e] p-5 sm:p-6"
+        className="rounded-2xl border border-slate-700/70 bg-[#111C30] p-5 shadow-xl shadow-black/10 sm:p-7"
       >
-        <div className="mb-5 flex items-center gap-2">
-          <Target className="text-violet-400" size={21} />
+        <div className="mb-7 flex items-center gap-3 border-b border-slate-700/70 pb-5">
+          <div className="rounded-xl bg-violet-500/10 p-3">
+            <Target size={22} className="text-violet-400" />
+          </div>
 
           <div>
-            <h2 className="font-semibold">
+            <h2 className="text-lg font-semibold text-white">
               Business Information
             </h2>
-
-            <p className="text-xs text-slate-500">
+            <p className="mt-1 text-sm text-slate-400">
               Tell us about your business and marketing goals.
             </p>
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-x-5 sm:grid-cols-2 lg:grid-cols-3">
 
           <Field label="Business Name">
             <input
@@ -414,13 +410,7 @@ IMPORTANT:
               onChange={(e) => update("duration", e.target.value)}
               className={inputClass}
             >
-              {[
-                "7 days",
-                "15 days",
-                "30 days",
-                "60 days",
-                "90 days"
-              ].map((v) => (
+              {["7 days", "15 days", "30 days", "60 days", "90 days"].map((v) => (
                 <option key={v}>{v}</option>
               ))}
             </select>
@@ -471,13 +461,7 @@ IMPORTANT:
               onChange={(e) => update("tone", e.target.value)}
               className={inputClass}
             >
-              {[
-                "Professional",
-                "Creative",
-                "Friendly",
-                "Bold",
-                "Premium"
-              ].map((v) => (
+              {["Professional", "Creative", "Friendly", "Bold", "Premium"].map((v) => (
                 <option key={v}>{v}</option>
               ))}
             </select>
@@ -497,7 +481,7 @@ IMPORTANT:
         <button
           type="submit"
           disabled={loading}
-          className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-5 py-3.5 font-semibold transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-violet-950/30 transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
         >
           {loading ? (
             <LoaderCircle className="animate-spin" size={19} />
@@ -505,38 +489,33 @@ IMPORTANT:
             <Sparkles size={19} />
           )}
 
-          {loading
-            ? "Generating Strategy..."
-            : "Generate Marketing Strategy"}
+          {loading ? "Generating Strategy..." : "Generate Marketing Strategy"}
         </button>
       </form>
 
       {/* Error */}
       {error && (
-        <div className="whitespace-pre-wrap break-words rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">
-          <p className="mb-1 font-semibold">
-            Strategy Generation Error
-          </p>
-
+        <div className="whitespace-pre-wrap break-words rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
+          <p className="mb-1 font-semibold">Strategy Generation Error</p>
           {error}
         </div>
       )}
 
       {/* Generated Result */}
       {result && (
-        <section className="space-y-4 rounded-2xl border border-violet-400/20 bg-[#141b2e] p-5 sm:p-6">
+        <section className="space-y-5 rounded-2xl border border-violet-500/30 bg-[#111C30] p-5 shadow-xl sm:p-7">
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold tracking-widest text-violet-400">
+              <p className="text-xs font-bold tracking-widest text-violet-400">
                 AI GENERATED RESULT
               </p>
 
-              <h2 className="mt-1 text-xl font-bold">
+              <h2 className="mt-2 text-xl font-bold text-white">
                 Your Marketing Strategy
               </h2>
 
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-sm text-slate-400">
                 {result?.mode || "Backend response"}
               </p>
             </div>
@@ -544,15 +523,14 @@ IMPORTANT:
             <button
               type="button"
               onClick={copyResult}
-              className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm hover:bg-white/5"
+              className="flex items-center gap-2 rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:border-violet-500 hover:bg-violet-500/10"
             >
               {copied ? <Check size={16} /> : <Copy size={16} />}
-
               {copied ? "Copied" : "Copy Strategy"}
             </button>
           </div>
 
-          <div className="whitespace-pre-wrap break-words rounded-xl border border-white/10 bg-[#0b1020] p-5 text-sm leading-7 text-slate-300">
+          <div className="whitespace-pre-wrap break-words rounded-xl border border-slate-700 bg-[#0B1220] p-5 text-sm leading-7 text-slate-200">
             {resultText || "The backend returned an empty result."}
           </div>
 
@@ -560,13 +538,13 @@ IMPORTANT:
             type="button"
             onClick={() => generateStrategy()}
             disabled={loading}
-            className="flex items-center gap-2 rounded-lg border border-white/10 px-4 py-2.5 text-sm hover:bg-white/5 disabled:opacity-50"
+            className="flex items-center gap-2 rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:border-violet-500 hover:bg-violet-500/10 disabled:opacity-50"
           >
             <RefreshCw size={16} />
             Regenerate Strategy
           </button>
         </section>
       )}
-    </div>
+    </main>
   );
 }

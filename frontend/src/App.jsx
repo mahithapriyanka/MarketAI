@@ -22,6 +22,7 @@ import ROICalculator from "./pages/ROICalculator";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
 import HelpSupport from "./pages/HelpSupport";
+import SupportMessages from "./pages/SupportMessages";
 
 const STORAGE_KEY = "marketai_settings";
 
@@ -84,6 +85,7 @@ function Layout() {
           <Route path="/reports" element={<Reports />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/help-support" element={<HelpSupport />} />
+          <Route path="/support-messages" element={<SupportMessages />} />
 
           <Route
             path="*"

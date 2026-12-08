@@ -19,6 +19,7 @@ import {
   ChevronRight,
   CircleHelp,
   Calculator,
+  MessageSquare,
 } from "lucide-react";
 
 import { NavLink } from "react-router-dom";
@@ -85,7 +86,6 @@ function Sidebar() {
           <span className="text-[10px] font-semibold tracking-[2px] text-slate-500">
             WORKSPACE
           </span>
-
           <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
         </div>
       </div>
@@ -126,7 +126,6 @@ function Sidebar() {
                                 : "text-slate-500 group-hover:text-violet-300"
                             }
                           />
-
                           <span className="text-[12px] font-medium truncate">
                             {item.name}
                           </span>
@@ -151,7 +150,6 @@ function Sidebar() {
       {/* Bottom Navigation */}
       <div className="mt-6 pt-5 border-t border-white/[0.07] space-y-2">
 
-        {/* Settings */}
         <NavLink
           to="/settings"
           className={({ isActive }) =>
@@ -166,7 +164,6 @@ function Sidebar() {
           <span className="text-xs">Settings</span>
         </NavLink>
 
-        {/* Help & Support */}
         <NavLink
           to="/help-support"
           className={({ isActive }) =>
@@ -181,11 +178,25 @@ function Sidebar() {
           <span className="text-xs">Help & Support</span>
         </NavLink>
 
+        {/* Support Messages */}
+        <NavLink
+          to="/support-messages"
+          className={({ isActive }) =>
+            `w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition ${
+              isActive
+                ? "bg-violet-600/20 text-violet-300"
+                : "text-slate-400 hover:text-white hover:bg-white/[0.05]"
+            }`
+          }
+        >
+          <MessageSquare size={17} />
+          <span className="text-xs">Support Messages</span>
+        </NavLink>
+
         {/* Intelligence Card */}
         <div className="mt-4 p-3 rounded-xl bg-gradient-to-br from-violet-600/15 to-indigo-600/10 border border-violet-500/15">
           <div className="flex items-center gap-2 mb-1">
             <Sparkles size={14} className="text-violet-400" />
-
             <span className="text-xs font-semibold text-violet-300">
               MarketAI Intelligence
             </span>
