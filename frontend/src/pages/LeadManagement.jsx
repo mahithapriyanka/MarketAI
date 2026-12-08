@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import {
   Search,
@@ -23,6 +24,9 @@ export default function LeadManagement() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+
+  const inputStyle =
+    "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-black placeholder:text-gray-500 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500";
 
   async function loadLeads() {
     try {
@@ -131,10 +135,12 @@ export default function LeadManagement() {
                 Full Name
               </label>
               <input
+                type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Enter name"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-indigo-500"
+                className={inputStyle}
+                style={{ color: "#000000", WebkitTextFillColor: "#000000" }}
               />
             </div>
 
@@ -147,7 +153,8 @@ export default function LeadManagement() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter email"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-indigo-500"
+                className={inputStyle}
+                style={{ color: "#000000", WebkitTextFillColor: "#000000" }}
               />
             </div>
 
@@ -158,7 +165,8 @@ export default function LeadManagement() {
               <select
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-indigo-500"
+                className={inputStyle}
+                style={{ color: "#000000", WebkitTextFillColor: "#000000" }}
               >
                 <option>Website</option>
                 <option>Social Media</option>
@@ -205,10 +213,12 @@ export default function LeadManagement() {
               className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
             />
             <input
+              type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search leads..."
-              className="w-full rounded-lg border border-gray-200 py-2 pl-10 pr-3 outline-none focus:border-indigo-500"
+              className={`${inputStyle} pl-10 pr-3`}
+              style={{ color: "#000000", WebkitTextFillColor: "#000000" }}
             />
           </div>
 
@@ -234,10 +244,7 @@ export default function LeadManagement() {
 
                 <tbody>
                   {filteredLeads.map((lead) => (
-                    <tr
-                      key={lead.id}
-                      className="border-b border-gray-100"
-                    >
+                    <tr key={lead.id} className="border-b border-gray-100">
                       <td className="px-3 py-4">
                         <p className="font-medium text-gray-800">
                           {lead.name}
@@ -255,10 +262,7 @@ export default function LeadManagement() {
                         <select
                           value={lead.status}
                           onChange={(e) =>
-                            handleStatusChange(
-                              lead.id,
-                              e.target.value
-                            )
+                            handleStatusChange(lead.id, e.target.value)
                           }
                           className={`rounded-full px-3 py-1 text-xs font-medium outline-none ${statusStyle(
                             lead.status
