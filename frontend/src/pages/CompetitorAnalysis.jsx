@@ -7,7 +7,7 @@ import {
   AlertTriangle, Crosshair, SlidersHorizontal, TrendingUp
 } from "lucide-react";
 
-const API = "https://marketai-kwq2.onrender.com";
+const API = "http://127.0.0.1:8000";
 
 const emptyForm = {
   name: "",

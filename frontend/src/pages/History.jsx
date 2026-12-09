@@ -4,20 +4,21 @@ import {
   Search,
   Megaphone,
   MessageSquareText,
+  BrainCircuit,
   Clock,
   Trash2,
   History as HistoryIcon,
   RefreshCw,
 } from "lucide-react";
 
-const API_URL = "https://marketai-kwq2.onrender.com";
+// Local testing: use the same backend as CompetitorAnalysis.jsx
+const API_URL = "http://127.0.0.1:8000";
 
 function formatDate(value) {
   if (!value) return "Date unavailable";
 
   let dateValue = value;
 
-  // SQLite timestamps are stored without a timezone.
   if (
     typeof dateValue === "string" &&
     !dateValue.endsWith("Z") &&
@@ -33,6 +34,49 @@ function formatDate(value) {
     : date.toLocaleString();
 }
 
+function parseValue(value, fallback = {}) {
+  if (!value) return fallback;
+
+  if (typeof value === "object") return value;
+
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+}
+
+function readableReport(value) {
+  const report = parseValue(value, "");
+
+  if (typeof report === "string") return report;
+
+  if (Array.isArray(report)) {
+    return report.map((item) =>
+      typeof item === "string" ? item : JSON.stringify(item, null, 2)
+    ).join("\n\n");
+  }
+
+  if (report && typeof report === "object") {
+    return Object.entries(report)
+      .map(([key, section]) => {
+        const heading = key
+          .replace(/_/g, " ")
+          .replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+        const content =
+          typeof section === "string"
+            ? section
+            : JSON.stringify(section, null, 2);
+
+        return `${heading}\n${content}`;
+      })
+      .join("\n\n");
+  }
+
+  return String(report || "No analysis details available.");
+}
+
 export default function History() {
   const [history, setHistory] = useState([]);
   const [search, setSearch] = useState("");
@@ -46,11 +90,15 @@ export default function History() {
     setError("");
 
     try {
-      const [campaignResponse, pitchResponse] =
-        await Promise.all([
-          fetch(`${API_URL}/api/campaigns`),
-          fetch(`${API_URL}/api/sales-pitches`),
-        ]);
+      const [
+        campaignResponse,
+        pitchResponse,
+        competitorResponse,
+      ] = await Promise.all([
+        fetch(`${API_URL}/api/campaigns`),
+        fetch(`${API_URL}/api/sales-pitches`),
+        fetch(`${API_URL}/api/competitor-analysis-history`),
+      ]);
 
       if (!campaignResponse.ok) {
         throw new Error("Unable to fetch campaigns from database.");
@@ -60,10 +108,16 @@ export default function History() {
         throw new Error("Unable to fetch sales pitches from database.");
       }
 
-      const [campaignData, pitchData] = await Promise.all([
-        campaignResponse.json(),
-        pitchResponse.json(),
-      ]);
+      if (!competitorResponse.ok) {
+        throw new Error("Unable to fetch competitor analysis history.");
+      }
+
+      const [campaignData, pitchData, competitorData] =
+        await Promise.all([
+          campaignResponse.json(),
+          pitchResponse.json(),
+          competitorResponse.json(),
+        ]);
 
       const campaigns = Array.isArray(campaignData)
         ? campaignData
@@ -73,11 +127,12 @@ export default function History() {
         ? pitchData
         : pitchData.sales_pitches || pitchData.pitches || [];
 
+      const competitorHistory = Array.isArray(competitorData)
+        ? competitorData
+        : competitorData.history || [];
+
       const formattedCampaigns = campaigns.map((campaign) => {
-        const details =
-          typeof campaign.campaign_data === "string"
-            ? JSON.parse(campaign.campaign_data || "{}")
-            : campaign.campaign_data || {};
+        const details = parseValue(campaign.campaign_data, {});
 
         const description = [
           `Product: ${campaign.product || details.product || "N/A"}`,
@@ -103,7 +158,6 @@ export default function History() {
         return {
           id: `campaign-${campaign.id}`,
           databaseId: campaign.id,
-          source: "database",
           type: "Campaign",
           title: campaign.campaign_title || "Marketing Campaign",
           description,
@@ -115,7 +169,6 @@ export default function History() {
       const formattedPitches = pitches.map((pitch) => ({
         id: `pitch-${pitch.id}`,
         databaseId: pitch.id,
-        source: "database",
         type: "Sales Pitch",
         title: pitch.product || "Sales Pitch",
         description: [
@@ -130,9 +183,41 @@ export default function History() {
         created_at: pitch.created_at,
       }));
 
+      const formattedCompetitorHistory = competitorHistory.map((item) => {
+        const competitors = parseValue(item.competitors, []);
+        const competitorNames = Array.isArray(competitors)
+          ? competitors.map((competitor) =>
+              typeof competitor === "string"
+                ? competitor
+                : competitor.name || "Unnamed competitor"
+            )
+          : [];
+
+        const description = [
+          `Business: ${item.business_name || "N/A"}`,
+          `Business Description: ${item.business_description || "N/A"}`,
+          `Competitors: ${competitorNames.join(", ") || "N/A"}`,
+          `Mode: ${item.mode || "N/A"}`,
+          "",
+          "GENERATED COMPETITOR ANALYSIS",
+          readableReport(item.analysis),
+        ].join("\n");
+
+        return {
+          id: `competitor-${item.id}`,
+          databaseId: item.id,
+          type: "Competitor Analysis",
+          title: `Competitor Analysis - ${item.business_name || "Business"}`,
+          description,
+          date: formatDate(item.created_at),
+          created_at: item.created_at,
+        };
+      });
+
       const combinedHistory = [
         ...formattedCampaigns,
         ...formattedPitches,
+        ...formattedCompetitorHistory,
       ];
 
       combinedHistory.sort((a, b) => {
@@ -177,10 +262,15 @@ export default function History() {
     setError("");
 
     try {
-      const endpoint =
-        item.type === "Campaign"
-          ? `/api/campaigns/${item.databaseId}`
-          : `/api/sales-pitches/${item.databaseId}`;
+      let endpoint = "";
+
+      if (item.type === "Campaign") {
+        endpoint = `/api/campaigns/${item.databaseId}`;
+      } else if (item.type === "Sales Pitch") {
+        endpoint = `/api/sales-pitches/${item.databaseId}`;
+      } else {
+        endpoint = `/api/competitor-analysis-history/${item.databaseId}`;
+      }
 
       const response = await fetch(`${API_URL}${endpoint}`, {
         method: "DELETE",
@@ -226,8 +316,8 @@ export default function History() {
             History
           </h1>
           <p className="text-slate-500 mt-1">
-            View your previously generated marketing campaigns
-            and sales pitches.
+            View your previously generated campaigns, sales pitches
+            and competitor analysis reports.
           </p>
         </div>
 
@@ -267,6 +357,7 @@ export default function History() {
           <option>All</option>
           <option>Campaign</option>
           <option>Sales Pitch</option>
+          <option>Competitor Analysis</option>
         </select>
       </div>
 
@@ -301,7 +392,9 @@ export default function History() {
               const Icon =
                 item.type === "Campaign"
                   ? Megaphone
-                  : MessageSquareText;
+                  : item.type === "Sales Pitch"
+                    ? MessageSquareText
+                    : BrainCircuit;
 
               return (
                 <div
@@ -309,10 +402,7 @@ export default function History() {
                   className="flex items-start gap-4 p-4 rounded-xl border border-slate-100 hover:bg-slate-50"
                 >
                   <div className="p-3 bg-blue-50 rounded-xl">
-                    <Icon
-                      size={22}
-                      className="text-blue-600"
-                    />
+                    <Icon size={22} className="text-blue-600" />
                   </div>
 
                   <div className="flex-1 min-w-0">
@@ -321,13 +411,13 @@ export default function History() {
                         {item.title}
                       </h3>
 
-                      <span className="text-xs text-slate-400 flex items-center gap-1">
+                      <span className="text-xs text-slate-400 flex items-center gap-1 shrink-0">
                         <Clock size={13} />
                         {item.date}
                       </span>
                     </div>
 
-                    <p className="text-sm text-slate-500 mt-1 whitespace-pre-wrap break-words">
+                    <p className="text-sm text-slate-500 mt-2 whitespace-pre-wrap break-words">
                       {item.description}
                     </p>
 
@@ -369,15 +459,16 @@ export default function History() {
             />
             <p className="font-semibold">No history found.</p>
             <p className="text-sm mt-2">
-              Generate a campaign or sales pitch to see it here.
+              Generate a campaign, sales pitch or competitor analysis
+              to see it here.
             </p>
           </div>
         )}
       </div>
 
       <p className="text-xs text-slate-400">
-        Campaigns and sales pitches are loaded directly from
-        the MarketAI backend database.
+        Campaigns, sales pitches and competitor analysis reports
+        are loaded from the MarketAI backend database.
       </p>
     </div>
   );
